@@ -1,10 +1,10 @@
 // Grafici SVG del dettaglio posto: una linea spessa con la mediana dei modelli
 // e linee sottili per ogni modello. Nessuna libreria esterna.
 
-// Larghezza di una "pagina" visibile e giorni che ci stanno: sul telefono 400 e 3 giorni,
-// su schermi larghi la pagina si allarga e mostra 7 giorni. Gli altri si vedono scorrendo di lato.
+// Larghezza di una "pagina" visibile e giorni che ci stanno: sul telefono 400 e 2 giorni,
+// su schermi larghi la pagina si allarga e mostra 5 giorni. Gli altri si vedono scorrendo di lato.
 let W = 400;
-let PAGE_DAYS = 3;
+let PAGE_DAYS = 2;
 const PAD = { l: 38, r: 8, t: 10, b: 34 };
 
 /** Adatta i grafici alla larghezza disponibile (in pixel). Restituisce true se è cambiato qualcosa. */
@@ -12,7 +12,7 @@ export function setChartWidth(px) {
   const wide = px >= 700;
   // Su computer: 1 unità del disegno = 1,3 pixel, così scritte e linee restano di misura giusta.
   const w = wide ? Math.round(px / 1.3) : 400;
-  const days = wide ? 7 : 3;
+  const days = wide ? 5 : 2;
   if (w === W && days === PAGE_DAYS) return false;
   W = w;
   PAGE_DAYS = days;
@@ -58,15 +58,16 @@ function path(values, x, y) {
   return d;
 }
 
-// Righe verticali a mezzanotte, righe leggere alle 6, 12 e 18 con l'ora scritta in basso,
+// Righe verticali a mezzanotte, ore scritte ogni 3 in basso, righe leggere alle 6, 12 e 18,
 // etichette dei giorni a mezzogiorno sotto l'asse.
 function dayAxis(times, x, top, bottom, labels = true) {
   let out = '';
   times.forEach((t, i) => {
     const hh = t.slice(11, 13);
     if (hh === '00') out += `<line class="grid-day" x1="${x(i)}" x2="${x(i)}" y1="${top}" y2="${bottom}"/>`;
-    if (hh === '06' || hh === '12' || hh === '18') {
-      out += `<line class="grid-hour" x1="${x(i)}" x2="${x(i)}" y1="${top}" y2="${bottom}"/>`;
+    // Ore scritte ogni 3 (3, 6, 9…), righe leggere solo alle 6, 12 e 18.
+    if (Number(hh) % 3 === 0) {
+      if (hh === '06' || hh === '12' || hh === '18') out += `<line class="grid-hour" x1="${x(i)}" x2="${x(i)}" y1="${top}" y2="${bottom}"/>`;
       if (labels) out += `<text class="ax-hour" x="${x(i)}" y="${bottom - 3}" text-anchor="middle">${Number(hh)}</text>`;
     }
     if (labels && hh === '12') {
@@ -149,7 +150,17 @@ export function lineChart(series, opts) {
     svg += `<path class="ln-median dim" d="${path(median[opts.key], x, y)}"/>`;
     svg += `<path class="ln-hl" d="${path(byModel[opts.highlight][opts.key], x, y)}"/>`;
   } else {
-    svg += `<path class="ln-median" d="${path(median[opts.key], x, y)}"/>`;
+    // Dove restano meno di 3 modelli la mediana è incerta: linea tratteggiata.
+    const nm = median.nModels;
+    const vals = median[opts.key];
+    if (nm && nm.some((n) => n < 3) && nm.some((n) => n >= 3)) {
+      const few = (i) => nm[i] < 3;
+      const solid = vals.map((v, i) => (few(i) ? null : v));
+      const dashed = vals.map((v, i) => (few(i) || (i + 1 < vals.length && few(i + 1)) ? v : null));
+      svg += `<path class="ln-median" d="${path(solid, x, y)}"/><path class="ln-median few" d="${path(dashed, x, y)}"/>`;
+    } else {
+      svg += `<path class="ln-median${nm && nm.every((n) => n < 3) ? ' few' : ''}" d="${path(vals, x, y)}"/>`;
+    }
   }
   svg += '</g>';
   if (opts.arrows) {

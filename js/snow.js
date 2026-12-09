@@ -92,6 +92,8 @@ export function snowRatio(tempC) {
 
 // Le raffiche dei modelli sono solo a 10 m dal suolo: sopra 1500 m si stimano dal vento
 // medio alla quota (raffica ≈ vento × 1,5), tenendo comunque la raffica a 10 m se è più alta.
+// Giorni mostrati nei grafici del posto (oltre i 7 restano pochi modelli e poca affidabilità).
+export const CHART_DAYS = 7;
 export const GUST_FACTOR = 1.5;
 export function gustAt(wg, ws, elev) {
   if (elev <= WIND_LEVELS[0].h) return wg;
@@ -385,7 +387,7 @@ export function chartSeries(point, elev, models = MODELS, { step = 3, now = new 
   // Allinea all'inizio del passo (00, 03, 06…) così le righe dei giorni cadono sulla mezzanotte.
   start = Math.max(0, start - (Number(h.time[start].slice(11, 13)) % step));
   const times = [];
-  for (let i = start; i < h.time.length; i += step) times.push(h.time[i]);
+  for (let i = start; i < Math.min(h.time.length, start + CHART_DAYS * 24); i += step) times.push(h.time[i]);
   const vars = ['snowTotal', 'snowLine', 'temp', 'wind', 'gust', 'cloud'];
   const byModel = {};
   for (const m of models) {
@@ -400,7 +402,7 @@ export function chartSeries(point, elev, models = MODELS, { step = 3, now = new 
     const out = { snowTotal: [], snowLine: [], temp: [], wind: [], gust: [], cloud: [], snow: [], rain: [] };
     let cum = 0;
     let alive = true;
-    for (let i = start; i < h.time.length; i += step) {
+    for (let i = start; i < Math.min(h.time.length, start + CHART_DAYS * 24); i += step) {
       let sn = 0;
       let rn = 0;
       let valid = 0;
@@ -445,6 +447,8 @@ export function chartSeries(point, elev, models = MODELS, { step = 3, now = new 
   // finisce, la mediana non salta e il totale non cambia di colpo.
   let prev = 0;
   med.snowTotal = med.snow.map((x) => (prev += x ?? 0));
+  // Quanti modelli hanno il dato in ogni passo: con meno di 3 la linea mediana è incerta (tratteggiata).
+  med.nModels = times.map((_, j) => ids.filter((id) => byModel[id].snow[j] != null).length);
   // Direzione del vento mediana (media circolare) per le frecce.
   const dirs = models.map((m) => windAt(h, m.id, elev).dir);
   med.windDir = times.map((_, j) => {

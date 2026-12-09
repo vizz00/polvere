@@ -489,6 +489,7 @@ body.radar-mode main {
 .chart .ln-model { fill: none; stroke: #6f8dff; stroke-opacity: .45; stroke-width: 1; }
 .chart .ln-median { fill: none; stroke: #9fb6ff; stroke-width: 3.2; stroke-linejoin: round; stroke-linecap: round; }
 .chart .ln-median.dim { stroke-opacity: .35; }
+.chart .ln-median.few { stroke-dasharray: 2 6; }
 .chart .ln-hl { fill: none; stroke: var(--warn); stroke-width: 3; stroke-linejoin: round; }
 .chart .band { opacity: .16; }
 .chart .b-light { fill: #3ecf8e; } .chart .b-mod { fill: #ffd166; } .chart .b-strong { fill: #ff9f43; } .chart .b-vstrong { fill: #ff6b6b; }
