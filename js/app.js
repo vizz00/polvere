@@ -672,8 +672,9 @@ function renderOverview() {
       return sort === 'last24' ? s.last24 ?? -1 : snowTotals(s)[sort]?.median ?? -1;
     };
     const byVal = (list) => [...list].sort((a, b) => val(b) - val(a));
-    favs = byVal(favs);
-    others = byVal(others);
+    // Con un ordine per neve o polvere le stelle non contano: un'unica classifica.
+    favs = byVal([...favs, ...others]);
+    others = [];
   }
   const reorderFavs = state.prefs.favorites.map(placeById).filter(Boolean);
 

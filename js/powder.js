@@ -8,9 +8,9 @@
 
 export const POWDER = {
   levels: [
-    { id: 'ottima', min: 25, label: 'Ottima' },
-    { id: 'buona', min: 12, label: 'Buona' },
-    { id: 'discreta', min: 5, label: 'Discreta' },
+    { id: 'ottima', min: 20, label: 'Ottima' },
+    { id: 'buona', min: 10, label: 'Buona' },
+    { id: 'discreta', min: 4, label: 'Discreta' },
     { id: 'no', min: -Infinity, label: 'Niente polvere' },
   ],
   yesterdayWeight: 0.6,

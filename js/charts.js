@@ -149,7 +149,17 @@ export function lineChart(series, opts) {
     svg += `<path class="ln-median dim" d="${path(median[opts.key], x, y)}"/>`;
     svg += `<path class="ln-hl" d="${path(byModel[opts.highlight][opts.key], x, y)}"/>`;
   } else {
-    svg += `<path class="ln-median" d="${path(median[opts.key], x, y)}"/>`;
+    // Dove restano meno di 3 modelli la mediana è incerta: linea tratteggiata.
+    const nm = median.nModels;
+    const vals = median[opts.key];
+    if (nm && nm.some((n) => n < 3) && nm.some((n) => n >= 3)) {
+      const few = (i) => nm[i] < 3;
+      const solid = vals.map((v, i) => (few(i) ? null : v));
+      const dashed = vals.map((v, i) => (few(i) || (i + 1 < vals.length && few(i + 1)) ? v : null));
+      svg += `<path class="ln-median" d="${path(solid, x, y)}"/><path class="ln-median few" d="${path(dashed, x, y)}"/>`;
+    } else {
+      svg += `<path class="ln-median${nm && nm.every((n) => n < 3) ? ' few' : ''}" d="${path(vals, x, y)}"/>`;
+    }
   }
   svg += '</g>';
   if (opts.arrows) {

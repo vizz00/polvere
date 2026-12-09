@@ -445,6 +445,8 @@ export function chartSeries(point, elev, models = MODELS, { step = 3, now = new 
   // finisce, la mediana non salta e il totale non cambia di colpo.
   let prev = 0;
   med.snowTotal = med.snow.map((x) => (prev += x ?? 0));
+  // Quanti modelli hanno il dato in ogni passo: con meno di 3 la linea mediana è incerta (tratteggiata).
+  med.nModels = times.map((_, j) => ids.filter((id) => byModel[id].snow[j] != null).length);
   // Direzione del vento mediana (media circolare) per le frecce.
   const dirs = models.map((m) => windAt(h, m.id, elev).dir);
   med.windDir = times.map((_, j) => {

@@ -219,7 +219,7 @@ export function summarizeBulletin(json, zoneId) {
         }
       : null,
     patterns: (b.customData?.LWD_Tyrol?.dangerPatterns || []).map(dangerPatternNumber).filter((n) => n != null),
-    zones: (b.regions || []).map((r) => zoneLabel(r.name)).filter(Boolean).sort((x, y) => x.localeCompare(y, 'it')),
+    zones: (b.regions || []).map((r) => (/^IT-\d+-[A-Z]{2}-\d+$/.test(r.name) ? '' : zoneLabel(r.name))).filter(Boolean).sort((x, y) => x.localeCompare(y, 'it')),
     problems: (b.avalancheProblems || []).map((p) => ({
       size: SIZE[p.avalancheSize] || null,
       sizeN: p.avalancheSize || null,
