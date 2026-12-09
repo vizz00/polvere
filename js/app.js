@@ -438,7 +438,7 @@ function bandSwitch(place) {
 
 const sumMedian = (days, from, to) => {
   const r = totalRange(days.slice(from, to));
-  return r ? { median: r.median, min: r.min, max: r.max } : null;
+  return r ? { median: r.median, min: r.min, max: r.max, few: r.few } : null;
 };
 const cmText = (x) => (x == null ? '–' : `${roundCm(x)}`);
 
@@ -555,7 +555,7 @@ function snowCard(place, { detail = false } = {}) {
       <div class="sc-next">
         <div class="sc-tot">
           <span><span class="sc-k">1-5 giorni</span><b class="${(t.d1_5?.median ?? 0) >= 0.5 ? 'hot' : ''}" title="${t.d1_5 ? `${rangeText(t.d1_5)} cm tra i modelli` : ''}">${cmText(t.d1_5?.median)} cm</b></span>
-          <span><span class="sc-k">6-10 giorni</span><b title="${t.d6_10 ? `${rangeText(t.d6_10)} cm tra i modelli` : ''}">${cmText(t.d6_10?.median)} cm</b></span>
+          <span><span class="sc-k">6-10 giorni</span><b title="${t.d6_10 ? `${rangeText(t.d6_10)} cm tra i modelli${t.d6_10.few ? ' (solo pochi modelli coprono questi giorni: stima incerta)' : ''}` : ''}">${t.d6_10?.few ? `${rangeText(t.d6_10)} cm` : `${cmText(t.d6_10?.median)} cm`}</b></span>
         </div>
         <div class="sc-days">${cols}</div>
         ${detail ? `<p class="pw-legend"><span class="pw-k">Polvere · SLR</span>${infoBtn('powder')}</p>${

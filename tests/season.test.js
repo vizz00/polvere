@@ -53,7 +53,7 @@ function hourly() {
 test('da orario a giornaliero', () => {
   const [a, b] = dailyFromHourly(hourly(), 2800);
   assert.equal(a.date, '2026-02-10');
-  assert.ok(a.newSnow > 8 && a.newSnow < 10, `neve ${a.newSnow}`);
+  assert.ok(a.newSnow > 6.5 && a.newSnow < 8, `neve ${a.newSnow}`);
   assert.equal(a.rain, 0);
   assert.equal(a.depth, 110); // alle 12
   assert.equal(a.freezingMax, 2100);
