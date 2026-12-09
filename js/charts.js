@@ -58,15 +58,16 @@ function path(values, x, y) {
   return d;
 }
 
-// Righe verticali a mezzanotte, righe leggere alle 6, 12 e 18 con l'ora scritta in basso,
+// Righe verticali a mezzanotte, ore scritte ogni 3 in basso, righe leggere alle 6, 12 e 18,
 // etichette dei giorni a mezzogiorno sotto l'asse.
 function dayAxis(times, x, top, bottom, labels = true) {
   let out = '';
   times.forEach((t, i) => {
     const hh = t.slice(11, 13);
     if (hh === '00') out += `<line class="grid-day" x1="${x(i)}" x2="${x(i)}" y1="${top}" y2="${bottom}"/>`;
-    if (hh === '06' || hh === '12' || hh === '18') {
-      out += `<line class="grid-hour" x1="${x(i)}" x2="${x(i)}" y1="${top}" y2="${bottom}"/>`;
+    // Ore scritte ogni 3 (3, 6, 9…), righe leggere solo alle 6, 12 e 18.
+    if (hh !== '00' && Number(hh) % 3 === 0) {
+      if (hh === '06' || hh === '12' || hh === '18') out += `<line class="grid-hour" x1="${x(i)}" x2="${x(i)}" y1="${top}" y2="${bottom}"/>`;
       if (labels) out += `<text class="ax-hour" x="${x(i)}" y="${bottom - 3}" text-anchor="middle">${Number(hh)}</text>`;
     }
     if (labels && hh === '12') {
