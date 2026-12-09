@@ -66,7 +66,7 @@ function dayAxis(times, x, top, bottom, labels = true) {
     const hh = t.slice(11, 13);
     if (hh === '00') out += `<line class="grid-day" x1="${x(i)}" x2="${x(i)}" y1="${top}" y2="${bottom}"/>`;
     // Ore scritte ogni 3 (3, 6, 9…), righe leggere solo alle 6, 12 e 18.
-    if (hh !== '00' && Number(hh) % 3 === 0) {
+    if (Number(hh) % 3 === 0) {
       if (hh === '06' || hh === '12' || hh === '18') out += `<line class="grid-hour" x1="${x(i)}" x2="${x(i)}" y1="${top}" y2="${bottom}"/>`;
       if (labels) out += `<text class="ax-hour" x="${x(i)}" y="${bottom - 3}" text-anchor="middle">${Number(hh)}</text>`;
     }
