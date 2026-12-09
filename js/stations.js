@@ -29,7 +29,8 @@ export function nearStations(place, stations, now = Date.now()) {
     .filter((s) => s.km <= MAX_KM && s.alt >= 1800 && fresh(s));
   const high = [...near].sort((a, b) => b.alt - a.alt).slice(0, 3);
   const withSnow = near.filter((s) => s.snow != null && !high.includes(s)).sort((a, b) => a.km - b.km)[0];
-  return withSnow ? [...high, withSnow] : high;
+  // In elenco dalla più bassa alla più alta.
+  return (withSnow ? [...high, withSnow] : high).sort((a, b) => a.alt - b.alt);
 }
 
 // "2026-12-09 17:44:31" (ora locale) -> minuti fa

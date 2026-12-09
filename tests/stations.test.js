@@ -17,7 +17,7 @@ test('distKm: Cervinia - Plateau Rosa circa 5 km', () => {
   assert.ok(d > 4 && d < 7, String(d));
 });
 
-test('nearStations: le 3 più alte vicine, scarta lontane, basse e ferme; aggiunge una con la neve', () => {
+test('nearStations: le 3 più alte vicine (ordinate dal basso), scarta lontane, basse e ferme; aggiunge una con la neve', () => {
   const list = [
     st('a', 3467, 45.934, 7.708, '2026-12-09 17:50:00'),
     st('b', 3125, 45.95, 7.7, '2026-12-09 17:50:00'),
@@ -27,7 +27,7 @@ test('nearStations: le 3 più alte vicine, scarta lontane, basse e ferme; aggiun
     st('f', 3300, 45.2, 7.0, '2026-12-09 17:50:00'), // lontana
     st('g', 1500, 45.93, 7.63, '2026-12-09 17:50:00'), // bassa
   ];
-  assert.deepEqual(nearStations(cervinia, list, NOW).map((s) => s.id), ['a', 'b', 'c', 'd']);
+  assert.deepEqual(nearStations(cervinia, list, NOW).map((s) => s.id), ['d', 'c', 'b', 'a']);
 });
 
 test('compatta: tiene la zona e trasforma i campi', () => {
