@@ -203,6 +203,13 @@ document.addEventListener(
   'toggle',
   (e) => {
     // Sezione Prossimi 3 giorni aperta o chiusa: si ricorda (senza ridisegnare la pagina).
+    if (e.target.matches?.('[data-stations]')) {
+      if (state.prefs.stationsOpen !== e.target.open) {
+        state.prefs = { ...state.prefs, stationsOpen: e.target.open };
+        savePrefs(state.prefs);
+      }
+      return;
+    }
     if (e.target.matches?.('[data-windows]')) {
       if (state.prefs.windowsOpen !== e.target.open) {
         state.prefs = { ...state.prefs, windowsOpen: e.target.open };
@@ -794,7 +801,7 @@ const fmtN = (v) => (v == null ? '–' : String(Math.round(v)));
 function stationsBlock(place) {
   const st = state.stations;
   if (!st || st.loading) return '<p class="loading">Cerco le stazioni vicine…</p>';
-  if (!st.data) return `<section class="stations"><h2 class="st-title">Adesso in quota</h2><p class="muted">${esc(st.error || 'Nessun dato.')}</p></section>`;
+  if (!st.data) return `<section class="stations st-plain"><h2 class="st-title">Adesso in quota</h2><p class="muted">${esc(st.error || 'Nessun dato.')}</p></section>`;
   const list = nearStations(place, st.data.stations);
   if (!list.length) return '';
   const rows = list
@@ -811,12 +818,13 @@ function stationsBlock(place) {
       </div>`;
     })
     .join('');
-  return `<section class="stations">
-    <h2 class="st-title">Adesso in quota${st.data.example ? ' <small class="st-ex">dati di prova, non in tempo reale</small>' : ''}</h2>
+  return `<details class="stations" data-stations ${state.prefs.stationsOpen === false ? '' : 'open'}>
+    <summary><h2 class="st-title">Adesso in quota${st.data.example ? ' <small class="st-ex">dati di prova, non in tempo reale</small>' : ''}</h2>
+      <svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></summary>
     <div class="st-head"><span></span><span>vento / raffica</span><span>temp.</span><span>neve</span></div>
     ${rows}
     <p class="st-src">Dati: Dati Meteo Asti</p>
-  </section>`;
+  </details>`;
 }
 
 // Larghezza utile per i grafici: quella della pagina meno margini e bordo della scheda.
