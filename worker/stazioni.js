@@ -42,6 +42,58 @@ export function compatta(json) {
   return out;
 }
 
+// Stazioni svizzere SLF (IMIS) vicino ai posti: [codice, nome, quota, lat, lon]. Fonte: SLF.
+const SLF = [
+  ['GOR2', 'Gornergratsee', 2953, 45.9872, 7.7836],
+  ['ZER1', 'Platthorn', 3345, 46.0537, 7.7363],
+  ['ZER2', 'Triftchumme', 2752, 46.0422, 7.7274],
+  ['ANV3', 'Tracuit', 2589, 46.1212, 7.6564],
+  ['SPN1', 'Chesselhorn', 2980, 46.2183, 8.0814],
+  ['SPN2', 'Ze Seewe', 2620, 46.2294, 8.1176],
+  ['BED1', 'Lucendro', 2963, 46.5389, 8.5195],
+  ['BED3', 'Cassinello', 2101, 46.4912, 8.5219],
+  ['BED4', 'Sabbioni', 2305, 46.5256, 8.4964],
+  ['GOM1', 'Chummehorn', 2728, 46.4215, 8.242],
+  ['BOG1', 'Martschenspitz', 2688, 46.3283, 8.46],
+  ['BOG3', 'Bombögn Wind', 2179, 46.3062, 8.491],
+];
+
+// Ultima misura di una stazione SLF (valori ogni 30 minuti; vento in m/s, qui in km/h).
+export function slfStazione([code, nome, alt, lat, lon], righe) {
+  const r = Array.isArray(righe) ? righe[righe.length - 1] : null;
+  if (!r) return null;
+  const kmh = (v) => (num(v) == null ? null : Math.round(num(v) * 36) / 10);
+  return {
+    id: `slf-${code}`,
+    n: `${nome} (SLF)`,
+    alt,
+    lat,
+    lon,
+    ts: r.measure_date || null, // ISO in UTC
+    t: num(r.TA_30MIN_MEAN),
+    avg: kmh(r.VW_30MIN_MEAN),
+    gust: kmh(r.VW_30MIN_MAX),
+    gmax: null,
+    dir: num(r.DW_30MIN_MEAN),
+    snow: num(r.HS),
+    rain: null,
+  };
+}
+
+async function slfTutte() {
+  const res = await Promise.all(
+    SLF.map(async (st) => {
+      try {
+        const r = await fetch(`https://measurement-api.slf.ch/public/api/imis/station/${st[0]}/measurements`, { cf: { cacheTtl: 120, cacheEverything: true } });
+        return r.ok ? slfStazione(st, await r.json()) : null;
+      } catch {
+        return null;
+      }
+    }),
+  );
+  return res.filter(Boolean);
+}
+
 export default {
   async fetch(req) {
     const cors = { 'access-control-allow-origin': '*', 'access-control-allow-methods': 'GET', 'content-type': 'application/json; charset=utf-8' };
@@ -49,7 +101,8 @@ export default {
     try {
       const r = await fetch(SORGENTE, { cf: { cacheTtl: 60, cacheEverything: true }, headers: { accept: 'application/json' } });
       if (!r.ok) throw new Error(`sorgente ${r.status}`);
-      const body = JSON.stringify({ updated: new Date().toISOString(), source: 'Dati Meteo Asti (CC BY 2.5 IT)', stations: compatta(await r.json()) });
+      const [asti, slf] = [compatta(await r.json()), await slfTutte()];
+      const body = JSON.stringify({ updated: new Date().toISOString(), source: 'Dati Meteo Asti (CC BY 2.5 IT); SLF', stations: [...asti, ...slf] });
       return new Response(body, { headers: { ...cors, 'cache-control': 'public, max-age=60' } });
     } catch (e) {
       return new Response(JSON.stringify({ error: String(e.message || e) }), { status: 502, headers: cors });

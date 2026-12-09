@@ -40,3 +40,19 @@ test('compatta: tiene la zona e trasforma i campi', () => {
   assert.equal(r.length, 1);
   assert.deepEqual([r[0].avg, r[0].gust, r[0].gmax, r[0].dir, r[0].t, r[0].snow], [20, 30, 45, 270, -5, null]);
 });
+
+import { slfStazione } from '../worker/stazioni.js';
+test('slfStazione: ultima misura, m/s -> km/h, ora UTC', () => {
+  const r = slfStazione(['ZER1', 'Platthorn', 3345, 46.05, 7.73], [
+    { measure_date: '2026-12-09T10:00:00Z', VW_30MIN_MEAN: 1, VW_30MIN_MAX: 2 },
+    { measure_date: '2026-12-09T10:30:00Z', VW_30MIN_MEAN: 10, VW_30MIN_MAX: 15.5, DW_30MIN_MEAN: 270, TA_30MIN_MEAN: -9.2, HS: 44.5 },
+  ]);
+  assert.deepEqual([r.id, r.avg, r.gust, r.dir, r.t, r.snow], ['slf-ZER1', 36, 55.8, 270, -9.2, 44.5]);
+  assert.equal(minutesAgo(r.ts, Date.parse('2026-12-09T11:00:00Z')), 30);
+  assert.equal(slfStazione(['X', 'x', 1, 1, 1], []), null);
+});
+
+test('nearStations: senza ora di misura la stazione si scarta', () => {
+  const l = [{ id: 'a', n: 'a', alt: 3000, lat: 45.934, lon: 7.7, ts: null }];
+  assert.equal(nearStations(cervinia, l, NOW).length, 0);
+});

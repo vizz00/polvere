@@ -808,13 +808,14 @@ function stationsBlock(place) {
     .map((s) => {
       const ago = minutesAgo(s.ts);
       const old = !st.data.example && ago != null && ago > 90;
-      const g = s.gust ?? 0;
+      const g = Math.max(s.gust ?? 0, s.avg ?? 0); // la raffica non è mai sotto la media
+      const snow = s.snow == null ? null : Math.max(0, s.snow);
       const lvl = g >= 70 ? 'st-hi' : g >= 50 ? 'st-mid' : '';
       return `<div class="st-row${old ? ' st-old' : ''}">
         <span class="st-name">${esc(stationName(s.n))}<small>${Math.round(s.alt)} m${ago != null ? ` · ${ago < 1 ? 'adesso' : ago < 60 ? `${ago} min fa` : `${Math.round(ago / 60)} h fa`}` : ''}</small></span>
-        <span class="st-w ${lvl}" title="Vento medio / raffica${s.gmax != null ? `, raffica massima di oggi ${Math.round(s.gmax)} km/h` : ''}">${windArrow(s.dir)}<b>${fmtN(s.avg)}</b><span class="st-g">/${fmtN(s.gust)}</span><small>km/h</small></span>
+        <span class="st-w ${lvl}" title="Vento medio / raffica${s.gmax != null ? `, raffica massima di oggi ${Math.round(s.gmax)} km/h` : ''}">${windArrow(s.dir)}<b>${fmtN(s.avg)}</b><span class="st-g">/${fmtN(s.avg == null && s.gust == null ? null : g)}</span><small>km/h</small></span>
         <span class="st-t" title="Temperatura">${s.t == null ? '–' : `${s.t.toFixed(1).replace('.', ',')}°`}</span>
-        <span class="st-s" title="Neve al suolo">${s.snow == null ? '' : `<b>${Math.round(s.snow)}</b><small>cm</small>`}</span>
+        <span class="st-s" title="Neve al suolo">${snow == null ? '' : `<b>${Math.round(snow)}</b><small>cm</small>`}</span>
       </div>`;
     })
     .join('');
@@ -823,7 +824,7 @@ function stationsBlock(place) {
       <svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></summary>
     <div class="st-head"><span></span><span>vento / raffica</span><span>temp.</span><span>neve</span></div>
     ${rows}
-    <p class="st-src">Dati: Dati Meteo Asti</p>
+    <p class="st-src">Dati: Dati Meteo Asti · SLF</p>
   </details>`;
 }
 
