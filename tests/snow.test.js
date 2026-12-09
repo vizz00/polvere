@@ -8,12 +8,12 @@ import {
 // Risposta reale Open-Meteo del 9/11/2026: Cervinia a 2050 m e 3480 m, 6 modelli, 7 giorni.
 const fixture = JSON.parse(readFileSync(new URL('./fixtures/open-meteo-cervinia.json', import.meta.url)));
 
-test('rapporto neve/acqua: 10:1 a 0 °C, 15:1 sotto −8 °C', () => {
-  assert.equal(snowRatio(0), 10);
-  assert.equal(snowRatio(3), 10);
-  assert.equal(snowRatio(-8), 15);
-  assert.equal(snowRatio(-20), 15);
-  assert.equal(snowRatio(-4), 12.5);
+test('rapporto neve/acqua: 8:1 a 0 °C, 12:1 sotto −8 °C', () => {
+  assert.equal(snowRatio(0), 8);
+  assert.equal(snowRatio(3), 8);
+  assert.equal(snowRatio(-8), 12);
+  assert.equal(snowRatio(-20), 12);
+  assert.equal(snowRatio(-4), 10);
 });
 
 test('frazione neve con zero termico: neve sopra il limite, pioggia sotto', () => {
@@ -28,8 +28,8 @@ test('frazione neve senza zero termico usa la temperatura', () => {
   assert.equal(snowFraction(1000, 6, null), 0);
 });
 
-test('1 mm a −8 °C sopra il limite = 1,5 cm', () => {
-  assert.equal(hourlySnowCm(3000, 1, -8, 1500), 1.5);
+test('1 mm a −8 °C sopra il limite = 1,2 cm', () => {
+  assert.equal(hourlySnowCm(3000, 1, -8, 1500), 1.2);
   assert.equal(hourlySnowCm(3000, 0, -8, 1500), 0);
   assert.equal(hourlySnowCm(3000, null, -8, 1500), 0);
 });
@@ -67,4 +67,17 @@ test('testi', () => {
   assert.equal(compass(315), 'NO');
   assert.equal(compass(200), 'S');
   assert.equal(median([3, 1, 2, null]), 2);
+});
+
+import { totalRange, gustAt } from '../js/snow.js';
+test('totale: somma delle mediane giornaliere e avviso con pochi modelli', () => {
+  const mk = (a, b) => ({ models: { x: { snow: a }, y: { snow: b } } });
+  const r = totalRange([mk(1, 3), mk(2, 4)], [{ id: 'x' }, { id: 'y' }]);
+  assert.equal(r.median, 2 + 3);
+  assert.equal(r.few, true);
+});
+test('raffiche in quota stimate dal vento medio', () => {
+  assert.deepEqual(gustAt([20, 90], [10, 40], 3000), [20, 90]);
+  assert.deepEqual(gustAt([20, 30], [40, 40], 3000), [60, 60]);
+  assert.deepEqual(gustAt([20], [40], 1000), [20]);
 });

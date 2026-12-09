@@ -16,6 +16,8 @@ export const HOURLY_VARS = [
   'freezing_level_height',
   'wind_speed_10m',
   'wind_direction_10m',
+  'wind_speed_750hPa',
+  'wind_direction_750hPa',
   'wind_speed_700hPa',
   'wind_direction_700hPa',
   'wind_speed_600hPa',
@@ -29,6 +31,7 @@ export const HOURLY_VARS = [
 // sopra si passa gradualmente a quello dei livelli in quota (interpolazione sulla quota).
 export const WIND_LEVELS = [
   { key: '10m', h: 1500 },
+  { key: '750hPa', h: 2500 },
   { key: '700hPa', h: 3000 },
   { key: '600hPa', h: 4200 },
 ];
@@ -37,7 +40,9 @@ export const WIND_LEVELS = [
 export function windAt(h, id, elev) {
   const sp = (k) => h[`wind_speed_${k}_${id}`];
   const dr = (k) => h[`wind_direction_${k}_${id}`];
-  const L = WIND_LEVELS;
+  // Solo i livelli che il modello ha davvero (alcuni non hanno 750 o 600 hPa).
+  const have = WIND_LEVELS.filter((l) => sp(l.key));
+  const L = have.length ? have : WIND_LEVELS.slice(-2, -1);
   let lo = L[0];
   let hi = L[0];
   if (elev >= L[L.length - 1].h) lo = hi = L[L.length - 1];
@@ -77,11 +82,23 @@ const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
 
 /**
  * Rapporto neve/acqua in funzione della temperatura alla quota:
- * circa 10:1 vicino a 0 °C, fino a 15:1 sotto −8 °C.
+ * circa 8:1 vicino a 0 °C, fino a 12:1 sotto −8 °C (più vicino ai valori di Open-Meteo:
+ * con 10-15:1 i centimetri risultavano 1,4-2 volte più alti).
  */
 export function snowRatio(tempC) {
-  if (tempC == null) return 10;
-  return 10 + (clamp(-tempC, 0, 8) * 5) / 8;
+  if (tempC == null) return 8;
+  return 8 + (clamp(-tempC, 0, 8) * 4) / 8;
+}
+
+// Le raffiche dei modelli sono solo a 10 m dal suolo: sopra 1500 m si stimano dal vento
+// medio alla quota (raffica ≈ vento × 1,5), tenendo comunque la raffica a 10 m se è più alta.
+export const GUST_FACTOR = 1.5;
+export function gustAt(wg, ws, elev) {
+  if (elev <= WIND_LEVELS[0].h) return wg;
+  return wg.map((g, i) => {
+    const e = ws?.[i] != null ? ws[i] * GUST_FACTOR : null;
+    return g == null ? e : e == null ? g : Math.max(g, e);
+  });
 }
 
 /**
@@ -143,7 +160,7 @@ export function summarizePoint(point, elev, models = MODELS, ridgeElev = elev) {
       const { speed: ws, dir: wd } = windAt(h, m.id, elev);
       const { speed: rs, dir: rd } = ridgeElev === elev ? { speed: ws, dir: wd } : windAt(h, m.id, ridgeElev);
       const cc = get('cloud_cover') || [];
-      const wg = get('wind_gusts_10m') || [];
+      const wg = gustAt(get('wind_gusts_10m') || [], ws, elev);
       let gustMax = null;
       let snow = 0;
       let precip = 0;
@@ -245,7 +262,10 @@ export function totalRange(days, models = MODELS) {
   const full = models.filter((m) => days.length && days.every((d) => d.models[m.id]));
   if (!full.length) return null;
   const sums = full.map((m) => days.reduce((s, d) => s + d.models[m.id].snow, 0));
-  return { min: Math.min(...sums), max: Math.max(...sums), median: median(sums), models: full.map((m) => m.id) };
+  // Valore centrale: somma, giorno per giorno, della mediana dei modelli che coprono quel giorno
+  // (con 2 soli modelli sull'intero periodo la loro media non basta e un giorno solo può pesare troppo).
+  const perDay = days.reduce((s, d) => s + (median(Object.values(d.models).map((x) => x.snow)) ?? 0), 0);
+  return { min: Math.min(...sums), max: Math.max(...sums), median: perDay, models: full.map((m) => m.id), few: full.length < 3 };
 }
 
 /** Arrotondamento leggibile per i cm di neve. */
@@ -345,7 +365,7 @@ export function pointNow(point, elev, models = MODELS, now = new Date()) {
       cloud: at('cloud_cover'),
       wind: median(winds.map((w) => w.speed[i] ?? null)),
       windDir: dirs.length ? (((Math.atan2(x, y) * 180) / Math.PI) + 360) % 360 : null,
-      gust: at('wind_gusts_10m'),
+      gust: elev > WIND_LEVELS[0].h ? median(models.map((m, k) => gustAt(h[`wind_gusts_10m_${m.id}`] || [], winds[k].speed, elev)[i] ?? null)) : at('wind_gusts_10m'),
       precip,
       snowing: precip > 0.1 && snowFraction(elev, temp, at('freezing_level_height')) > 0.5,
     },
@@ -375,7 +395,7 @@ export function chartSeries(point, elev, models = MODELS, { step = 3, now = new 
     const t = g('temperature_2m');
     const fl = g('freezing_level_height');
     const ws = windAt(h, m.id, elev).speed;
-    const wg = g('wind_gusts_10m');
+    const wg = gustAt(g('wind_gusts_10m'), ws, elev);
     const cc = g('cloud_cover');
     const out = { snowTotal: [], snowLine: [], temp: [], wind: [], gust: [], cloud: [], snow: [], rain: [] };
     let cum = 0;
@@ -421,8 +441,10 @@ export function chartSeries(point, elev, models = MODELS, { step = 3, now = new 
     med[v] = times.map((_, j) => median(ids.map((id) => byModel[id][v][j])));
   }
   // Neve cumulata: mediana dei totali dei modelli ancora attivi; non scende mai quando un modello finisce.
+  // Neve cumulata: somma delle mediane per passo (non il cumulato di ogni modello): quando un modello
+  // finisce, la mediana non salta e il totale non cambia di colpo.
   let prev = 0;
-  med.snowTotal = med.snowTotal.map((x) => (prev = Math.max(prev, x ?? prev)));
+  med.snowTotal = med.snow.map((x) => (prev += x ?? 0));
   // Direzione del vento mediana (media circolare) per le frecce.
   const dirs = models.map((m) => windAt(h, m.id, elev).dir);
   med.windDir = times.map((_, j) => {

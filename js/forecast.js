@@ -43,8 +43,8 @@ function buildPoints(places) {
 // (succede: "Something went wrong"), si riprova con meno livelli. windAt in snow.js
 // usa quello che c'è e in ultimo il vento a 700 hPa.
 const FALLBACK_VARS = [
-  HOURLY_VARS.filter((v) => !v.includes('600hPa')),
-  HOURLY_VARS.filter((v) => !v.includes('600hPa') && !v.startsWith('wind_speed_10m') && !v.startsWith('wind_direction_10m')),
+  HOURLY_VARS.filter((v) => !v.includes('600hPa') && !v.includes('750hPa')),
+  HOURLY_VARS.filter((v) => !v.includes('600hPa') && !v.includes('750hPa') && !v.startsWith('wind_speed_10m') && !v.startsWith('wind_direction_10m')),
 ];
 
 export function buildUrl(points, days = FORECAST_DAYS, vars = HOURLY_VARS, pastDays = PAST_DAYS) {
