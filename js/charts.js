@@ -1,10 +1,10 @@
 // Grafici SVG del dettaglio posto: una linea spessa con la mediana dei modelli
 // e linee sottili per ogni modello. Nessuna libreria esterna.
 
-// Larghezza di una "pagina" visibile e giorni che ci stanno: sul telefono 400 e 3 giorni,
-// su schermi larghi la pagina si allarga e mostra 7 giorni. Gli altri si vedono scorrendo di lato.
+// Larghezza di una "pagina" visibile e giorni che ci stanno: sul telefono 400 e 2 giorni,
+// su schermi larghi la pagina si allarga e mostra 5 giorni. Gli altri si vedono scorrendo di lato.
 let W = 400;
-let PAGE_DAYS = 3;
+let PAGE_DAYS = 2;
 const PAD = { l: 38, r: 8, t: 10, b: 34 };
 
 /** Adatta i grafici alla larghezza disponibile (in pixel). Restituisce true se è cambiato qualcosa. */
@@ -12,7 +12,7 @@ export function setChartWidth(px) {
   const wide = px >= 700;
   // Su computer: 1 unità del disegno = 1,3 pixel, così scritte e linee restano di misura giusta.
   const w = wide ? Math.round(px / 1.3) : 400;
-  const days = wide ? 7 : 3;
+  const days = wide ? 5 : 2;
   if (w === W && days === PAGE_DAYS) return false;
   W = w;
   PAGE_DAYS = days;
