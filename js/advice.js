@@ -6,6 +6,9 @@
 import { powderDays } from './powder.js';
 import { distKm, minutesAgo } from './stations.js';
 
+// Casa: Legnano. Serve solo per dare un piccolo vantaggio ai posti raggiungibili in circa 2 ore.
+export const HOME = { lat: 45.597, lon: 8.915 };
+
 export const ADVICE = {
   days: 3,
   stormMin: 5, // cm di neve in 3 giorni, mediana dei modelli: sotto non c'è "una perturbazione"
@@ -21,6 +24,9 @@ export const ADVICE = {
   stationKm: 9, // stazione più lontana di così: altro versante
   freshLifts: 10, // polvere (cm) che alza di un gradino un fondo scarso
   windStrong: 40, // km/h alla quota del posto
+  homeKm: 100, // km in linea d'aria da casa: sotto, circa 2 ore di macchina
+  homeBonus: 3, // punti in più per chi è vicino a casa
+  gradeMalus: 3, // punti in meno con bollettino grado 3
   uncertain: 2.5, // massimo/mediana dei modelli oltre cui diciamo che non sono d'accordo
 };
 
@@ -112,8 +118,9 @@ export function judgeDay(entry, i) {
   }
 
   // Punteggio per ordinare dentro lo stesso gruppo: neve nuova, fondo, meno vento.
-  const score = (pw?.score ?? 0) + Math.min(sb ? sb.cm : base, 40) / 8 - (wind != null && wind >= ADVICE.windStrong ? 4 : 0);
-  return { id: entry.id, name: entry.name, elev, verdict, score, reasons: reasons.slice(0, 4), bulletinMax: w.bulletinMax ?? null };
+  const near = entry.lat != null && km(HOME, entry) <= ADVICE.homeKm;
+  const score = (pw?.score ?? 0) + Math.min(sb ? sb.cm : base, 40) / 8 - (wind != null && wind >= ADVICE.windStrong ? 4 : 0) + (near ? ADVICE.homeBonus : 0) - (w.bulletinMax >= 3 ? ADVICE.gradeMalus : 0);
+  return { id: entry.id, name: entry.name, elev, verdict, score, near, reasons: reasons.slice(0, 4), bulletinMax: w.bulletinMax ?? null };
 }
 
 /** La perturbazione in 2-4 frasi, dai posti dell'elenco (quota metà, mediana dei modelli). */

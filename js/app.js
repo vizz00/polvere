@@ -375,7 +375,7 @@ function adviceEntries(a) {
       if (!summary) return null;
       const entry = aval?.byPlace?.[p.id];
       const bulletinFor = (date) => (!entry ? null : date === aval.today ? entry.today : date === aval.tomorrow ? entry.tomorrow : null);
-      return { id: p.id, name: p.name, elev: p.elevations[band], preset: !!p.preset, summary, stationBase: stationBase(p, a.stations, p.elevations[band]), windows: evaluateWindows(summary, p.elevations[band], { bulletinFor }) };
+      return { id: p.id, name: p.name, lat: p.lat, lon: p.lon, elev: p.elevations[band], preset: !!p.preset, summary, stationBase: stationBase(p, a.stations, p.elevations[band]), windows: evaluateWindows(summary, p.elevations[band], { bulletinFor }) };
     })
     .filter(Boolean);
 }
@@ -400,7 +400,7 @@ function renderAdvice() {
       .join('');
     const SHOW = { vai: 8, cautela: 5, no: 0 }; // il resto sta dietro "Altri"
     const item = (x) => {
-      const inner = `<span class="adv-name">${esc(x.name)}</span><span class="adv-why">${x.reasons.map(esc).join(' · ')}</span>`;
+      const inner = `<span class="adv-name">${esc(x.name)}${x.near ? ' <span class="adv-near" title="Circa 2 ore di macchina o meno da casa">vicino</span>' : ''}</span><span class="adv-why">${x.reasons.map(esc).join(' · ')}</span>`;
       return `<li>${x.preset ? `<a href="#/consiglio" data-advice-pin="${esc(x.id)}">${inner}</a>` : `<a href="#/posto/${esc(x.id)}?giorno=${day.date}">${inner}</a>`}</li>`;
     };
     const group = ([key, title, cls]) => {

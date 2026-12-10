@@ -106,3 +106,14 @@ test('stazione molto più in basso: poco fondo non boccia il posto', () => {
   const e3 = { ...e, stationBase: { cm: 8, name: 'Partenza', alt: 2000 } };
   assert.equal(judgeDay(e3, 0).verdict, 'cautela'); // senza neve nuova: cautela, mai "no"
 });
+
+test('vicino a casa: più in alto; bollettino 3: più in basso', () => {
+  const w = [win('aperta'), win('aperta'), win('aperta')];
+  const lontano = { ...entry('Lontano', [20, 0, 0], w), lat: 45.9, lon: 7.4 };
+  const vicino = { ...entry('Vicino', [20, 0, 0], w), lat: 45.9, lon: 8.9 };
+  assert.equal(judgeDay(vicino, 0).near, true);
+  assert.equal(judgeDay(lontano, 0).near, false);
+  assert.ok(judgeDay(vicino, 0).score > judgeDay(lontano, 0).score);
+  const g3 = { ...entry('G3', [20, 0, 0], [win('avvisi', { bulletinMax: 3 })]), lat: 45.9, lon: 8.9 };
+  assert.ok(judgeDay(g3, 0).score < judgeDay(vicino, 0).score);
+});

@@ -813,3 +813,4 @@ h1, h2, h3, .page-title, .summary-main, .total-num, .place-head .ss-cell b, .dl 
 .adv-more { margin-top: 6px; }
 .adv-more summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; color: var(--accent); font-weight: 600; font-size: 14px; }
 .adv-more ul { margin-top: 6px; }
+.adv-near { font-family: system-ui, sans-serif; font-size: 11px; font-weight: 600; color: var(--accent); border: 1px solid var(--line); border-radius: 6px; padding: 0 5px; margin-left: 6px; vertical-align: 2px; }
