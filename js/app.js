@@ -10,6 +10,7 @@ import { mountRadar, unmountRadar } from './radar.js';
 import { renderAddPage } from './addplace.js';
 import { keepPlace } from './myplaces.js';
 import { loadAvalanche, romeDate } from './avalanche.js';
+import { loadOverview } from './avalanche-overview.js';
 import { avalPlaceBlock, avalPage } from './avalanche-view.js';
 import { evaluateWindows, statusLabel, SECTORS, RULES } from './window.js';
 import { renderSeason } from './season-view.js';
@@ -1169,7 +1170,17 @@ function renderAvalanche(params) {
   if (archiveDay && (state.avalArchive?.day !== archiveDay || state.avalArchive?.n !== state.prefs.places.length)) loadAvalancheArchive(archiveDay);
   const aval = archiveDay ? state.avalArchive?.data : state.aval;
   const places = myPlaces();
-  app.innerHTML = avalPage({ places, aval, archiveDay, today });
+  if (!archiveDay && state.overview?.day !== today && !state.overviewLoading) {
+    state.overviewLoading = true;
+    loadOverview(today)
+      .then((o) => (state.overview = o))
+      .catch((e) => (console.error(e), (state.overview = { day: today, regions: [] })))
+      .finally(() => {
+        state.overviewLoading = false;
+        if (route().tab === 'valanghe') render();
+      });
+  }
+  app.innerHTML = avalPage({ places, aval, archiveDay, today, overview: state.overview?.day === today ? state.overview : null });
   // Dal badge della Panoramica: porta alla scheda del posto (una volta sola per indirizzo).
   const focus = params.get('posto');
   if (focus && aval && state.avalScrolled !== location.hash) {

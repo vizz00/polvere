@@ -837,3 +837,13 @@ h1, h2, h3, .page-title, .summary-main, .total-num, .place-head .ss-cell b, .dl 
 .adv-v { color: var(--text); }
 .adv-flags { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px; }
 .adv-flag { font-size: 12px; font-weight: 600; color: var(--win-warn); border: 1px solid currentColor; border-radius: 6px; padding: 0 6px; line-height: 18px; }
+
+/* Panoramica valanghe: mappa e righe per regione */
+.aval-ov { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 12px 14px; margin: 0 0 14px; }
+.aval-ov h2 { margin: 0 0 8px; font-size: 19px; }
+.aval-ov-map { width: 100%; height: auto; background: var(--bg-2); border-radius: 12px; display: block; margin-bottom: 10px; }
+.aval-ov-row { display: flex; align-items: center; gap: 10px; padding: 10px 0; border-top: 1px solid var(--line); color: var(--text); text-decoration: none; }
+.aval-ov-name { flex: 1; display: flex; flex-direction: column; min-width: 0; }
+.aval-ov-name small { font-size: 12px; }
+.aval-ov-row .dl { min-width: 30px; height: 30px; display: inline-flex; align-items: center; justify-content: center; border-radius: 8px; font-weight: 700; color: #111; }
+.aval-ov-arrow { font-size: 20px; color: var(--muted); }

@@ -277,7 +277,7 @@ function fetchTimeout(url, opts = {}, ms = 20000) {
 }
 
 const memo = new Map();
-async function getJson(url) {
+export async function getJson(url) {
   if (!memo.has(url)) {
     memo.set(
       url,
@@ -394,7 +394,7 @@ export async function loadAvalanche(places, { force = false, day = null, store =
 }
 
 // I bollettini si aggiornano: niente memo tra un caricamento e l'altro.
-async function getJsonFresh(url) {
+export async function getJsonFresh(url) {
   const r = await fetchTimeout(url, { cache: 'no-cache' });
   if (r.status === 404 || r.status === 403) return null; // nessun bollettino per quel giorno
   if (!r.ok) throw new Error(`HTTP ${r.status} ${url}`);

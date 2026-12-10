@@ -3,6 +3,7 @@
 import { DANGER, SITUAZIONI_TIPO, SITUAZIONE_TIPO_URL, romeDate, isAineva, ainevaMapUrl, ainevaBulletinMapUrl } from './avalanche.js';
 import { roseSvg } from './rose.js';
 import { REGIONS } from './places.js';
+import { overviewSection } from './avalanche-overview.js';
 
 const esc = (s) =>
   String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -255,7 +256,7 @@ function mapsSection(places, aval, archive) {
 }
 
 // Schermata Valanghe.
-export function avalPage({ places, aval, archiveDay, today }) {
+export function avalPage({ places, aval, archiveDay, today, overview }) {
   const archive = !!archiveDay;
   const status = aval
     ? `<p class="status ${aval.stale ? 'stale' : ''}">${
@@ -271,6 +272,7 @@ export function avalPage({ places, aval, archiveDay, today }) {
       <button class="btn ghost" type="submit">Vedi</button>
       ${archive ? '<a class="btn ghost" href="#/valanghe">Torna a oggi</a>' : ''}
     </form>
+    ${archive ? '' : overviewSection(overview, places)}
     ${mapsSection(places, aval, archive)}
     ${places.map((p) => avalPlaceBlock(p, aval, { archive })).join('')}
     ${places.length ? '' : '<div class="empty"><p class="empty-title">Nessun posto, per ora</p><p>I posti che cerchi compaiono anche qui, con il loro bollettino.</p><a class="btn" href="#/aggiungi">Cerca un posto</a></div>'}
