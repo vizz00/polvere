@@ -109,6 +109,8 @@ export function judgeDay(entry, i, home = null) {
   const windTop = Math.max(0, ...span.map((x) => x?.wind?.speed ?? 0));
   const windSum = windTop >= ADVICE.windNo ? 'vento molto forte' : windTop >= ADVICE.windStrong ? 'vento forte' : windTop >= 20 ? 'vento moderato' : 'poco vento';
   const bulSum = w.bulletinMax != null ? `grado ${w.bulletinMax}` : 'senza bollettino';
+  const gusts = series((x) => x.gustMax, (v) => String(Math.round(v)));
+  const gustTop = Math.max(0, ...span.map((x) => x?.gustMax ?? 0));
   const fmt = (a) => `${a[0]}, ${a[1]}, ${a[2]}`;
   const plus = (a) => `${a[0]} + ${a[1]} + ${a[2]}`;
   const windWord = wind == null ? '' : wind >= ADVICE.windNo ? 'molto forte' : wind >= ADVICE.windStrong ? 'forte' : wind >= 20 ? 'moderato' : 'debole';
@@ -116,6 +118,7 @@ export function judgeDay(entry, i, home = null) {
   const facts = {
     snow: `${snow3} cm in 3 giorni (${plus(snows)})${q ? ` · ${q}` : ''}`,
     wind: `fino a ${Math.round(windTop)} km/h (${fmt(winds)})${windWord ? ` · oggi ${windWord}` : ''}`,
+    gust: gustTop > 0 ? `fino a ${Math.round(gustTop)} km/h (${fmt(gusts)})` : 'n.d.',
     base: sb ? `${Math.round(sb.cm)} cm misurati (${sb.name}, ${Math.round(sb.alt)} m)` : 'nessuna stazione vicina',
     bulletin: w.bulletinMax != null ? `grado ${w.bulletinMax}${w.bulletinMax >= 4 ? ' (forte)' : w.bulletinMax === 3 ? ' (marcato)' : ''}` : 'non ancora uscito',
   };

@@ -443,7 +443,7 @@ function renderAdvice() {
     const SHOW = { vai: 8, cautela: 5, no: 0 }; // il resto sta dietro "Altri"
     const item = (x) => {
       const sm = x.summary;
-      const rows = [['Neve', x.facts.snow], ['Vento', x.facts.wind], ['Fondo', x.facts.base], ['Bollettino', x.facts.bulletin]]
+      const rows = [['Neve', x.facts.snow], ['Vento', x.facts.wind], ['Raffiche', x.facts.gust], ['Fondo', x.facts.base], ['Bollettino', x.facts.bulletin]]
         .map(([k, v]) => `<span class="adv-k">${k}</span><span class="adv-v">${esc(v)}</span>`)
         .join('');
       const flags = x.flags.length ? `<span class="adv-flags">${x.flags.map((f) => `<span class="adv-flag">${esc(f)}</span>`).join('')}</span>` : '';
