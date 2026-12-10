@@ -33,6 +33,14 @@ export function chartHourAt(times, frac) {
   const i = Math.max(0, Math.min(n - 1, Math.round(((frac * Wd - PAD.l) / plotW) * (n - 1))));
   return { i, frac: (PAD.l + (i / Math.max(1, n - 1)) * plotW) / Wd };
 }
+/** Come chartHourAt ma per le barre: la fascia sotto il dito e il suo centro. */
+export function chartSlotAt(times, frac) {
+  const { Wd, plotW } = geometry(times);
+  const n = times.length;
+  const slot = plotW / Math.max(1, n - 1);
+  const i = Math.max(0, Math.min(n - 1, Math.floor((frac * Wd - PAD.l) / slot)));
+  return { i, frac: (PAD.l + i * slot + slot / 2) / Wd };
+}
 const WEEK = ['D', 'L', 'M', 'M', 'G', 'V', 'S'];
 
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);

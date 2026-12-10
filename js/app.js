@@ -2,7 +2,7 @@ import { PLACES, BANDS, REGIONS, externalLinks, webcamUrl, WEBCAM_ICON } from '.
 import { roseSvg } from './rose.js';
 import { MODELS, rangeText, roundCm, compass, totalRange } from './snow.js';
 import { loadAdviceForecast, loadForecast, loadDetail, loadSlr, cachedForecast, cachedBand, overviewBand } from './forecast.js';
-import { snowBars, lineChart, precipStrip, scrollCharts, setChartWidth, chartHourAt } from './charts.js';
+import { snowBars, lineChart, precipStrip, scrollCharts, setChartWidth, chartHourAt, chartSlotAt } from './charts.js';
 import { powderDays } from './powder.js';
 import { powderRank } from './rank.js';
 import { loadPrefs, savePrefs } from './storage.js';
@@ -1012,8 +1012,8 @@ function showChartTip(inner, clientX) {
   const series = state.detail?.data?.series;
   if (!series) return;
   const r = inner.getBoundingClientRect();
-  const { i, frac } = chartHourAt(series.times, (clientX - r.left) / r.width);
   const cur = CHARTS.find((c) => c.id === state.prefs.chart) || CHARTS[0];
+  const { i, frac } = (cur.id === 'snowTotal' ? chartSlotAt : chartHourAt)(series.times, (clientX - r.left) / r.width);
   const hl = state.prefs.chartModel && series.byModel[state.prefs.chartModel] ? state.prefs.chartModel : '';
   const src = hl ? series.byModel[hl] : series.median;
   const t = series.times[i];
@@ -1022,9 +1022,9 @@ function showChartTip(inner, clientX) {
   const sn = src.snow[i] ?? 0;
   const rn = src.rain[i] ?? 0;
   const lines = [
-    cur.id === 'snowTotal' ? `<b>${fmtVal(cur, src.snowTotal[i])}</b> <span class="tip-range">accumulati da oggi</span>` : `<b>${fmtVal(cur, src[cur.id][i])}</b>`,
+    cur.id === 'snowTotal' ? `<b>${Math.round((src.snow[i] ?? 0) * 10) / 10} cm</b> <span class="tip-range">${t.slice(11, 13)}–${String((Number(t.slice(11, 13)) + 3) % 24).padStart(2, '0')} · da oggi ${fmtVal(cur, src.snowTotal[i])}</span>` : `<b>${fmtVal(cur, src[cur.id][i])}</b>`,
     !hl && vals.length > 1 && cur.id !== 'snowTotal' ? `<span class="tip-range">modelli ${fmtVal(cur, Math.min(...vals)).replace(/\s?[^\d]+$/, '')}–${fmtVal(cur, Math.max(...vals))}</span>` : '',
-    sn > 0.05 ? `<span class="tip-snow">neve ${sn < 1 ? sn.toFixed(1).replace('.', ',') : Math.round(sn)} cm</span>` : '',
+    sn > 0.05 && cur.id !== 'snowTotal' ? `<span class="tip-snow">neve ${sn < 1 ? sn.toFixed(1).replace('.', ',') : Math.round(sn)} cm</span>` : '',
     rn > 0.1 ? `<span class="tip-rain">pioggia ${rn < 1 ? rn.toFixed(1).replace('.', ',') : Math.round(rn)} mm</span>` : '',
     src.cloud?.[i] != null && cur.id !== 'cloud' ? `<span class="tip-cloud">nuvole ${Math.round(src.cloud[i])}%</span>` : '',
   ].filter(Boolean);
