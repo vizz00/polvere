@@ -25,10 +25,8 @@ export const ADVICE = {
   driveMinPerKm: 1.2, // minuti di guida per km in linea d'aria (strade di montagna): Legnano-Engelberg 141 km = ~2h50 (reale 2h44), Legnano-Cervinia 106 km = ~2h07
   driveNearMin: 120, // fino a 2 ore: "vicino"
   drivePenaltyFrom: 120, // da qui il vantaggio scende piano piano
-  driveMaxMin: 180, // oltre 3 ore: meglio di no
-  homeBonus: 3, // punti in più per chi è vicinissimo a casa (scendono fino a -12 a 3 ore)
+  homeBonus: 3, // punti in più per chi è vicinissimo a casa (da 2 ore in su: -15 punti per ogni ora in più; il giudizio non cambia, solo l'ordine)
   homeMalus: 15,
-  driveCautionMin: 150, // oltre 2h30: mai "vai", al massimo cautela
   gradeMalus: 3, // punti in meno con bollettino grado 3
   uncertain: 2.5, // massimo/mediana dei modelli oltre cui diciamo che non sono d'accordo
   // Fondo vecchio (idea Meteo Morris): conta la neve che c'era già sotto la fresca.
@@ -203,18 +201,7 @@ export function judgeDay(entry, i, home = null) {
   // Casa dell'utente (facoltativa): piccolo vantaggio ai posti raggiungibili in circa 2 ore.
   const drive = home && entry.lat != null ? driveMinutes(home, entry) : null;
   const near = drive != null && drive <= ADVICE.driveNearMin;
-  const homePts = drive == null ? 0 : ADVICE.homeBonus - ADVICE.homeMalus * Math.min(1, Math.max(0, (drive - ADVICE.drivePenaltyFrom) / (ADVICE.driveMaxMin - ADVICE.drivePenaltyFrom)));
-  if (drive != null && drive > ADVICE.driveCautionMin && verdict === 'vai') {
-    verdict = 'cautela';
-    flags.unshift(`lontano da casa (circa ${Math.floor(drive / 60)}h${String(Math.round(drive % 60)).padStart(2, '0')} di macchina)`);
-    reasons.unshift(flags[0]);
-  }
-  if (drive != null && drive > ADVICE.driveMaxMin) {
-    verdict = 'no';
-    const t = `${Math.floor(drive / 60)}h${String(Math.round(drive % 60)).padStart(2, '0')}`;
-    flags.unshift(`troppo lontano da casa (circa ${t} di macchina)`);
-    reasons.unshift(flags[0]);
-  }
+  const homePts = drive == null ? 0 : ADVICE.homeBonus - ADVICE.homeMalus * Math.max(0, (drive - ADVICE.drivePenaltyFrom) / 60);
   const score = (pw?.score ?? 0) + Math.min(oldBase ?? 0, ADVICE.baseCap) / ADVICE.baseStep - (thin ? ADVICE.thinMalus : 0) - (layered ? ADVICE.layerMalus : 0) + topAdj - (snowOnly ? ADVICE.snowMalus : 0) - (wind != null && wind >= ADVICE.windStrong ? 4 : 0) + homePts - (w.bulletinMax >= 3 ? ADVICE.gradeMalus : 0);
   return { id: entry.id, name: entry.name, elev, verdict, score, near, reasons: reasons.slice(0, 4), flags: flags.slice(0, 3), facts, summary: { snow3, windWord: windSum, windStrong: windTop >= ADVICE.windStrong, bulletin: bulSum }, bulletinMax: w.bulletinMax ?? null };
 }
