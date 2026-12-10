@@ -164,3 +164,11 @@ test('giorno nuvoloso: posto alto scende, posto basso sale', () => {
   assert.ok(judgeDay(sereno, 0).score > alto.score); // col sereno nessun premio, ma nemmeno malus
   assert.equal(judgeDay(sereno, 0).score, judgeDay({ ...sereno, top: 1900 }, 0).score); // sereno: la quota non conta
 });
+test('troppa neve fresca da sola: non boccia, solo avviso', () => {
+  const crit = { id: 'critical', level: 'chiusa' };
+  const j = judgeDay(entry('A', [40, 0, 0], [win('chiusa', { signals: [crit] })]), 0);
+  assert.notEqual(j.verdict, 'no');
+  assert.ok(j.flags.some((f) => f.includes('neve fresca')));
+  const r = judgeDay(entry('A', [40, 0, 0], [win('chiusa', { signals: [crit, { id: 'rain', level: 'chiusa' }] })]), 0);
+  assert.equal(r.verdict, 'no'); // con la pioggia invece sì
+});

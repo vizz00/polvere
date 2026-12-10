@@ -40,6 +40,7 @@ export const ADVICE = {
   highStep: 300, // m sopra highTop per ogni punto in meno (al massimo 4)
   lowTop: 2000, // m: cima fino a qui = posto basso e riparato
   lowBonus: 2,
+  snowMalus: 1, // troppa neve fresca da sola: solo un piccolo meno
 };
 
 const median = (xs) => {
@@ -84,7 +85,12 @@ export function judgeDay(entry, i, home = null) {
 
   // Pericolo: bollettino e segnali (js/window.js).
   const critical = w.signals.find((s) => s.id === 'critical' && s.level !== 'info');
-  if (w.status === 'chiusa') {
+  // "Troppa neve fresca" da sola pesa meno (scelta di Riccardo, 10/12): non boccia e non frena il "vai",
+  // resta un avviso. Vento, pioggia, rigelo, strati e bollettino contano di più.
+  const others = w.signals.some((s) => s.level !== 'info' && s.id !== 'critical');
+  const snowOnly = !!critical && !others && !(w.bulletinMax >= 3);
+  const status = snowOnly ? (w.weatherOk === false ? 'meteo' : 'aperta') : w.status;
+  if (status === 'chiusa') {
     if (w.bulletinMax >= 4) flag(`pericolo valanghe ${w.bulletinMax} (forte)`);
     else if (w.signals.some((s) => s.id === 'rain')) flag('pioggia sulla neve');
     else if (critical) flag('troppa neve fresca insieme');
@@ -109,23 +115,23 @@ export function judgeDay(entry, i, home = null) {
   if (wind != null && wind >= ADVICE.windStrong) flag(`vento forte in quota (${Math.round(wind)} km/h)`);
   else if (wind != null && wind < 20 && snow >= ADVICE.dayMin) reasons.push('vento debole');
   if (d.freezingMax != null && d.freezingMax > elev + 200) flag('zero termico sopra la quota');
-  else if (d.tMax != null && d.tMax > 1 && w.status !== 'chiusa') flag('caldo, neve che si appesantisce');
+  else if (d.tMax != null && d.tMax > 1 && status !== 'chiusa') flag('caldo, neve che si appesantisce');
   else if (d.tMax != null && d.tMax < -8) flag('molto freddo');
-  if (w.noBulletin && w.status !== 'chiusa') reasons.push('senza bollettino');
+  if (w.noBulletin && status !== 'chiusa') reasons.push('senza bollettino');
 
   // Fondo vecchio: neve misurata meno quella caduta negli ultimi giorni passati.
   const all3 = [...past, ...summary.days];
   const fresh3 = sum(all3.slice(Math.max(0, past.length + i - 2), past.length + i + 1).map(snowOf));
   const oldBase = sb ? Math.max(0, sb.cm - sum(past.map(snowOf))) : null;
   const thin = oldBase != null && oldBase < ADVICE.thinBase && fresh3 >= ADVICE.thinFresh;
-  if (thin && w.status !== 'chiusa') flag('tanta neve fresca su fondo sottile');
+  if (thin && status !== 'chiusa') flag('tanta neve fresca su fondo sottile');
 
   // Strati: nei giorni di neve fino a questo, un giorno di neve molto più calda dopo uno di neve fredda.
   const snowDays = [...past, ...summary.days.slice(0, i + 1)].slice(-3).filter((x) => snowOf(x) >= ADVICE.dayMin);
   const temps = snowDays.map(snowTempOf).filter((t) => t != null);
   let layered = false;
   for (let a = 0; a < temps.length; a++) for (let b = a + 1; b < temps.length; b++) if (temps[b] - temps[a] >= ADVICE.layerJump) layered = true;
-  if (layered && w.status !== 'chiusa') flag('neve pesante sopra neve leggera: strati deboli');
+  if (layered && status !== 'chiusa') flag('neve pesante sopra neve leggera: strati deboli');
 
   // Giorno nuvoloso o ventoso: in alto poca visibilità e neve spostata, meglio i posti più bassi.
   const top = entry.top ?? elev;
@@ -133,7 +139,7 @@ export function judgeDay(entry, i, home = null) {
   let topAdj = 0;
   if (badDay && top >= ADVICE.highTop) {
     topAdj = -Math.min(4, 1 + Math.floor((top - ADVICE.highTop) / ADVICE.highStep));
-    if (w.status !== 'chiusa') flag('nuvole o vento: in alto peggio');
+    if (status !== 'chiusa') flag('nuvole o vento: in alto peggio');
   } else if (badDay && top <= ADVICE.lowTop) topAdj = ADVICE.lowBonus;
 
 
@@ -164,8 +170,8 @@ export function judgeDay(entry, i, home = null) {
   };
 
   let verdict;
-  if (w.status === 'chiusa') verdict = 'no';
-  else if (w.status === 'avvisi' || w.status === 'meteo') verdict = 'cautela';
+  if (status === 'chiusa') verdict = 'no';
+  else if (status === 'avvisi' || status === 'meteo') verdict = 'cautela';
   else verdict = pw?.score >= 4 || (sb && sb.cm >= ADVICE.stationOk) ? 'vai' : 'cautela';
   // Senza bollettino mai "vai qui": al massimo con cautela (il bollettino ha l'ultima parola).
   if (verdict === 'vai' && w.noBulletin) verdict = 'cautela';
@@ -190,7 +196,7 @@ export function judgeDay(entry, i, home = null) {
   // Punteggio per ordinare dentro lo stesso gruppo: neve nuova, fondo, meno vento.
   // Casa dell'utente (facoltativa): piccolo vantaggio ai posti raggiungibili in circa 2 ore.
   const near = !!home && entry.lat != null && km(home, entry) <= ADVICE.homeKm;
-  const score = (pw?.score ?? 0) + Math.min(oldBase ?? 0, ADVICE.baseCap) / ADVICE.baseStep - (thin ? ADVICE.thinMalus : 0) - (layered ? ADVICE.layerMalus : 0) + topAdj - (wind != null && wind >= ADVICE.windStrong ? 4 : 0) + (near ? ADVICE.homeBonus : 0) - (w.bulletinMax >= 3 ? ADVICE.gradeMalus : 0);
+  const score = (pw?.score ?? 0) + Math.min(oldBase ?? 0, ADVICE.baseCap) / ADVICE.baseStep - (thin ? ADVICE.thinMalus : 0) - (layered ? ADVICE.layerMalus : 0) + topAdj - (snowOnly ? ADVICE.snowMalus : 0) - (wind != null && wind >= ADVICE.windStrong ? 4 : 0) + (near ? ADVICE.homeBonus : 0) - (w.bulletinMax >= 3 ? ADVICE.gradeMalus : 0);
   return { id: entry.id, name: entry.name, elev, verdict, score, near, reasons: reasons.slice(0, 4), flags: flags.slice(0, 3), facts, summary: { snow3, windWord: windSum, windStrong: windTop >= ADVICE.windStrong, bulletin: bulSum }, bulletinMax: w.bulletinMax ?? null };
 }
 
