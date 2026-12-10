@@ -68,14 +68,14 @@ function path(values, x, y) {
 
 // Righe verticali a mezzanotte, ore scritte ogni 3 in basso, righe leggere alle 6, 12 e 18,
 // etichette dei giorni a mezzogiorno sotto l'asse.
-function dayAxis(times, x, top, bottom, labels = true) {
+function dayAxis(times, x, top, bottom, labels = true, lineBottom = bottom) {
   let out = '';
   times.forEach((t, i) => {
     const hh = t.slice(11, 13);
-    if (hh === '00') out += `<line class="grid-day" x1="${x(i)}" x2="${x(i)}" y1="${top}" y2="${bottom}"/>`;
+    if (hh === '00') out += `<line class="grid-day" x1="${x(i)}" x2="${x(i)}" y1="${top}" y2="${lineBottom}"/>`;
     // Ore scritte ogni 3 (3, 6, 9…), righe leggere solo alle 6, 12 e 18.
     if (Number(hh) % 3 === 0) {
-      if (hh === '06' || hh === '12' || hh === '18') out += `<line class="grid-hour" x1="${x(i)}" x2="${x(i)}" y1="${top}" y2="${bottom}"/>`;
+      if (hh === '06' || hh === '12' || hh === '18') out += `<line class="grid-hour" x1="${x(i)}" x2="${x(i)}" y1="${top}" y2="${lineBottom}"/>`;
       if (labels) out += `<text class="ax-hour" x="${x(i)}" y="${bottom - 3}" text-anchor="middle">${Number(hh)}</text>`;
     }
     if (labels && hh === '12') {
@@ -227,9 +227,9 @@ export function snowBars(series, opts = {}) {
   dayKeys.forEach((d, k) => {
     const idx = times.map((t, i) => (t.startsWith(d) ? i : -1)).filter((i) => i >= 0);
     const x1 = k === 0 ? PAD.l : x(idx[0]);
-    if (k > 0) svg += `<line class="day-sep" x1="${x1}" x2="${x1}" y1="${t0}" y2="${H - 4}"/>`;
+    if (k > 0) svg += `<line class="day-sep" x1="${x1}" x2="${x1}" y1="${t0}" y2="${bottom}"/>`;
   });
-  svg += dayAxis(times, x, t0, bottom + 16);
+  svg += dayAxis(times, x, t0, bottom + 16, true, bottom);
   for (const s of slots) {
     const cx = x(s.i) + slotW / 2;
     if (s.hi - s.v > 0.05) svg += `<rect class="bar-hi" x="${cx - bw / 2}" y="${y(s.hi)}" width="${bw}" height="${bottom - y(s.hi)}"/>`;
