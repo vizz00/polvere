@@ -1433,6 +1433,18 @@ app.addEventListener('click', (e) => {
   if (copy) return copyCode(copy);
   if (e.target.closest('[data-transfer-import]')) return importCode(app.querySelector('[data-transfer-input]').value);
 });
+// Panoramica valanghe: scelta regione e giorno della cartina.
+app.addEventListener('click', (e) => {
+  const b = e.target.closest('[data-aval-pick]');
+  if (!b) return;
+  const box = b.closest('.aval-ov');
+  b.parentElement.querySelectorAll('[data-aval-pick]').forEach((x) => x.setAttribute('aria-checked', String(x === b)));
+  const sel = (g) => box.querySelector(`[data-aval-pick^="${g}:"][aria-checked="true"]`)?.dataset.avalPick.slice(2);
+  const r = sel('r');
+  const d = sel('d');
+  box.querySelectorAll('.aval-map[data-aval-r]').forEach((f) => (f.hidden = !(f.dataset.avalR === r && f.dataset.avalD === d)));
+});
+
 app.addEventListener('submit', (e) => {
   if (!e.target.matches('[data-aval-archive]')) return;
   e.preventDefault();

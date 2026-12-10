@@ -80,23 +80,34 @@ export async function loadOverview(day, { force = false } = {}) {
 const DANGER_LABEL = Object.fromEntries(Object.values(DANGER).map((d) => [d.level, d.label.toLowerCase()]));
 const longDay = (iso) => new Date(`${iso}T12:00:00`).toLocaleDateString('it-IT', { weekday: 'long', day: 'numeric', month: 'long' });
 
-function ainevaFigures(ov, which) {
-  const day = which === 'today' ? ov.day : ov.tomorrow;
-  if (!day) return '';
-  return ov.regions
-    .filter((r) => isAineva(r.code))
-    .flatMap((r) => (r.split ? [['am', 'mattino'], ['pm', 'pomeriggio']] : [['fd', '']]).map(([period, label]) => ({ r, period, label })))
+// Una cartina AINEVA per volta: si sceglie la regione e il giorno (si cambia con i tasti, vedi app.js).
+function ainevaMaps(ov) {
+  const regs = ov.regions.filter((r) => isAineva(r.code));
+  if (!regs.length) return '';
+  const days = [['today', 'Oggi', ov.day], ...(ov.tomorrow ? [['tomorrow', 'Domani', ov.tomorrow]] : [])];
+  const seg = (group, label, items) =>
+    `<div class="segmented" role="group" aria-label="${label}">${items
+      .map(([id, text], i) => `<button type="button" data-aval-pick="${group}:${esc(id)}" aria-checked="${i === 0}">${esc(text)}</button>`)
+      .join('')}</div>`;
+  const figs = regs
+    .flatMap((r) =>
+      days.flatMap(([d, , day]) =>
+        (r.split ? [['am', 'mattino'], ['pm', 'pomeriggio']] : [['fd', '']]).map(([period, label]) => ({ r, d, day, period, label })),
+      ),
+    )
     .map(
-      ({ r, period, label }) => `<figure class="aval-map">
+      ({ r, d, day, period, label }) => `<figure class="aval-map" data-aval-r="${esc(r.code)}" data-aval-d="${d}" ${r.code === regs[0].code && d === 'today' ? '' : 'hidden'}>
         <a href="${esc(ainevaMapUrl(day, r.code, period, 'jpg'))}" target="_blank" rel="noopener">
           <img src="${esc(ainevaMapUrl(day, r.code, period))}" alt="Cartina AINEVA, ${esc(r.name)}${label ? `, ${label}` : ''}, ${esc(longDay(day))}" loading="lazy"
             onerror="this.closest('figure').classList.add('missing')">
         </a>
         <p class="muted aval-nomap">Cartina non disponibile.</p>
-        <figcaption>${esc(r.name)}${label ? ` · ${label}` : ''}</figcaption>
+        <figcaption>${esc(longDay(day))}${label ? ` · ${label}` : ''}</figcaption>
       </figure>`,
     )
     .join('');
+  return `<div class="aval-picks">${seg('r', 'Regione', regs.map((r) => [r.code, r.name]))}${seg('d', 'Giorno', days.map(([id, text]) => [id, text]))}</div>
+    <div class="aval-map-grid aval-map-one">${figs}</div>`;
 }
 
 export function overviewSection(ov, places = []) {
@@ -117,8 +128,7 @@ export function overviewSection(ov, places = []) {
   return `<section class="aval-ov">
     <h2>Panoramica</h2>
     <div class="aval-ov-list">${rows}</div>
-    <div class="aval-map-grid">${ainevaFigures(ov, 'today')}</div>
-    ${ov.tomorrow ? `<details class="aval-tomorrow"><summary>Cartine di domani, ${esc(longDay(ov.tomorrow))}</summary><div class="aval-map-grid">${ainevaFigures(ov, 'tomorrow')}</div></details>` : ''}
+    ${ainevaMaps(ov)}
     <p class="aval-meta">Nella riga il grado più alto tra le micro-zone di ogni regione. Tocca una cartina per ingrandirla. Immagini e bollettini <a href="https://bollettini.aineva.it/bulletin/latest" target="_blank" rel="noopener">AINEVA</a> e SLF, dati CC BY 4.0.</p>
   </section>`;
 }
