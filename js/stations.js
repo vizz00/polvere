@@ -39,7 +39,7 @@ export function snowDepth(place, stations, elev, now = Date.now()) {
   const c = stations
     .filter((s) => s.snow != null && minutesAgo(s.ts, now) != null && minutesAgo(s.ts, now) <= 360)
     .map((s) => ({ s, km: distKm(place, s) }))
-    .filter((x) => x.km <= MAX_KM)
+    .filter((x) => x.km <= MAX_KM && Math.abs(x.s.alt - elev) <= 400) // la neve cambia molto con la quota: stazione a quota simile
     .sort((a, b) => Math.abs(a.s.alt - elev) + a.km * 50 - (Math.abs(b.s.alt - elev) + b.km * 50))[0];
   return c ? { cm: Math.max(0, Math.round(c.s.snow)), name: c.s.n, alt: Math.round(c.s.alt), km: c.km } : null;
 }
