@@ -18,7 +18,7 @@ import { buildAdvice, dayLabel, advicePlaces, stationBase } from './advice.js';
 import { PRESETS } from './presets.js';
 import { slug } from './geo.js';
 import { savePlace } from './myplaces.js';
-import { loadStations, nearStations, minutesAgo } from './stations.js';
+import { loadStations, nearStations, minutesAgo, snowDepth } from './stations.js';
 import { exportLink, readCode, mergeImport, transferPage } from './transfer.js';
 
 const app = document.getElementById('app');
@@ -684,6 +684,17 @@ const POWDER_SHORT = { ottima: 'Ottima', buona: 'Buona', discreta: 'Discreta', n
 
 // Scheda Neve: ultime 24 ore, poi barre dei prossimi 10 giorni con i totali 1-5 e 6-10.
 // Nel dettaglio (detail) usa la quota scelta e aggiunge la qualità della polvere.
+// Neve al suolo misurata dalla stazione vicina: riquadro a parte sotto le 24 h (solo dove c'è una misura).
+function baseTile(place, band) {
+  const stt = state.stations;
+  if (!stt || stt.loading || stt.data?.example) return ''; // finché non sono arrivate le stazioni non si mostra niente
+  const b = stt.data ? snowDepth(place, stt.data.stations, place.elevations[band]) : null;
+  // Senza misura (o lettura a 0, di solito stazione senza dato) si scrive "–", mai 0.
+  const ok = b && b.cm > 0;
+  const title = ok ? `Neve al suolo misurata a ${esc(stationName(b.name))} (${b.alt} m, ${Math.round(b.km)} km)` : 'Nessuna stazione vicina con la neve al suolo';
+  return `<div class="sc-base${ok ? '' : ' sc-base-none'}" title="${title}"><span class="sc-k"><svg class="sc-fl" viewBox="0 0 24 24" aria-hidden="true">${ICON.snow}</svg>fondo</span><span class="sc-big2">${ok ? b.cm : '–'}<small>cm</small></span></div>`;
+}
+
 function snowCard(place, { detail = false } = {}) {
   const band = detail && !place.single ? state.prefs.band : overviewBand(place);
   const s = summaryOf(place, band);
@@ -713,9 +724,11 @@ function snowCard(place, { detail = false } = {}) {
   return `<article class="place${detail ? '' : ' compact'}" data-place="${place.id}">
     ${placeHead(place, band)}
     <div class="sc">
-      <div class="sc-last">
-        <span class="sc-k">Ultime 24 h</span>
-        <span class="sc-big">${cmText(s.last24)}<small>cm</small></span>
+      <div class="sc-left">
+        <div class="sc-last">
+          <span class="sc-k">Ultime 24 h</span>
+          <span class="sc-big">${cmText(s.last24)}<small>cm</small></span>
+        </div>${baseTile(place, band)}
       </div>
       <div class="sc-next">
         <div class="sc-tot">
@@ -824,6 +837,7 @@ function powderBadge(place, s) {
 }
 
 function renderOverview() {
+  ensureStations();
   // In alto i posti con la stella, nell'ordine scelto (state.prefs.favorites); sotto gli altri posti cercati.
   let favs = state.prefs.favorites.map(placeById).filter(Boolean);
   let others = myPlaces().filter((p) => !isFav(p.id));
@@ -898,9 +912,9 @@ function favButton(place) {
 // step: distanza tra le righe dell'asse verticale (in base all'escursione); tick: testo con l'unità.
 const CHARTS = [
   { id: 'snowTotal', help: "Neve nuova alla quota scelta: una barra ogni 3 ore, sotto ogni giorno il totale. Barra piena = mediana dei modelli (o il modello scelto); barra chiara dietro = il modello più nevoso.", label: 'Neve', unit: 'cm', min: 0, minSpan: 10, step: (r) => (r <= 40 ? 5 : r <= 80 ? 10 : 20), tick: (v) => `${v}cm` },
-  { id: 'wind', help: "Vento alla quota scelta (valle, metà o cima), con la direzione da cui arriva. In pianura è quello vicino al suolo.", label: 'Vento', unit: 'km/h', min: 0, minSpan: 40, bands: true, arrows: true, step: (r) => (r <= 80 ? 10 : 20) },
-  { id: 'gust', help: "Le punte di vento vicino al suolo, più forti del vento medio. Contano per gli impianti e per stare in cresta o in vetta.", label: 'Raffiche', unit: 'km/h', min: 0, minSpan: 40, bands: true, step: (r) => (r <= 80 ? 10 : 20) },
-  { id: 'temp', help: "Temperatura dell'aria alla quota scelta.", label: 'Temperatura', unit: '°C', ref: 0, step: (r) => (r <= 40 ? 5 : 10), tick: (v) => `${v}°` },
+  { id: 'wind', help: "Vento alla quota scelta (valle, metà o cima). Fascia = tra i modelli, linea = mediana, frecce = dove va il vento. Pillola sotto il giorno: vento medio e direzione.", label: 'Vento', unit: 'km/h', min: 0, minSpan: 40, bands: true, arrows: true, step: (r) => (r <= 80 ? 10 : 20) },
+  { id: 'gust', help: "Le punte di vento vicino al suolo, più forti del vento medio. Pillola sotto il giorno: raffica massima.", label: 'Raffiche', unit: 'km/h', min: 0, minSpan: 40, bands: true, step: (r) => (r <= 80 ? 10 : 20) },
+  { id: 'temp', help: "Temperatura dell'aria alla quota scelta. Pillola sotto il giorno: minima / massima.", label: 'Temperatura', unit: '°C', ref: 0, step: (r) => (r <= 40 ? 5 : 10), tick: (v) => `${v}°` },
   { id: 'cloud', help: "Quanta parte del cielo è coperta.", label: 'Nuvole', unit: '%', min: 0, max: 100, step: () => 25, tick: (v) => `${v}%` },
   { id: 'snowLine', help: "La quota sopra cui cade neve e sotto cui piove.", label: 'Quota neve', unit: 'm', ref: 'elev', step: (r) => (r <= 3000 ? 500 : 1000), tick: (v) => (v >= 1000 ? `${(v / 1000).toFixed(1).replace('.0', '')}k` : `${v}`) },
 ];
@@ -945,7 +959,7 @@ async function ensureStations() {
     console.error(err);
     state.stations = { data: st?.data || null, error: 'Stazioni non raggiungibili.', loading: false, at: Date.now() };
   }
-  if (route().tab === 'posto') render();
+  if (['posto', 'panoramica'].includes(route().tab)) render();
 }
 
 const stationName = (n) => {
@@ -1057,6 +1071,40 @@ app.addEventListener(
   true,
 );
 
+// Pillola sotto ogni giorno: vento = media del giorno con freccia; raffiche = massima; temperatura = minima / massima.
+const WIND_PILL = [[20, '#3ecf8e'], [40, '#ffd166'], [60, '#ff9f43'], [999, '#ff6b6b']];
+function dayPill(id, series, hl) {
+  if (!['wind', 'gust', 'temp'].includes(id)) return null;
+  const src = hl && series.byModel[hl] ? series.byModel[hl] : series.median;
+  const col = (v) => WIND_PILL.find(([lim]) => v < lim)[1];
+  return (idx) => {
+    const vals = idx.map((i) => src[id][i]).filter((v) => v != null);
+    if (!vals.length) return null;
+    if (id === 'temp') {
+      const mn = Math.round(Math.min(...vals));
+      const mx = Math.round(Math.max(...vals));
+      return { text: `${mn}° / ${mx}°`, color: mx > 0 ? '#c9771f' : '#2a5fd0' };
+    }
+    if (id === 'gust') {
+      const m = Math.max(...vals);
+      return { text: `${Math.round(m)} km/h`, color: col(m * 0.6), dark: true };
+    }
+    const avg = vals.reduce((a, v) => a + v, 0) / vals.length;
+    // Direzione media del giorno, pesata con la forza del vento.
+    let sx = 0;
+    let sy = 0;
+    idx.forEach((i) => {
+      const d = series.median.windDir?.[i];
+      const w = src.wind[i];
+      if (d == null || w == null) return;
+      sx += Math.sin((d * Math.PI) / 180) * w;
+      sy += Math.cos((d * Math.PI) / 180) * w;
+    });
+    const dir = sx || sy ? (Math.atan2(sx, sy) * 180) / Math.PI : null;
+    return { text: `${Math.round(avg)} km/h`, color: col(avg), dark: true, dir };
+  };
+}
+
 function chartBlock(place, band) {
   const d = state.detail;
   if (!d || d.loading) return '<p class="loading">Scarico i grafici a 10 giorni…</p>';
@@ -1068,6 +1116,7 @@ function chartBlock(place, band) {
   const elev = d.data.elev;
   const ref = cur.ref === 'elev' ? { value: elev, label: `quota ${elev} m` } : cur.ref === 0 ? { value: 0, label: '0 °C' } : null;
   const chart = cur.id === 'snowTotal' ? snowBars(series, { highlight: hl, color: snowColor }) : lineChart(series, {
+    pill: dayPill(cur.id, series, hl),
     key: cur.id,
     label: cur.label,
     min: cur.min,

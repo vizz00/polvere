@@ -93,7 +93,7 @@ function dayAxis(times, x, top, bottom, labels = true, lineBottom = bottom) {
  * opts: { key, unit, min, max, ref: {value, label}, bands: [{from,to,label,cls}], arrows: [deg], highlight, labels }
  */
 export function lineChart(series, opts) {
-  const H = opts.height || 200;
+  const H = 244;
   const { times, byModel, median } = series;
   const n = times.length;
   const ids = Object.keys(byModel);
@@ -115,7 +115,7 @@ export function lineChart(series, opts) {
   lo = opts.min ?? Math.floor(lo / st) * st;
   hi = Math.ceil(hi / st) * st;
   if (hi === lo) hi = lo + st;
-  const bottom = H - PAD.b;
+  const bottom = H - 90;
   const top = opts.arrows ? PAD.t + 14 : PAD.t; // spazio per le frecce del vento sopra il grafico
   const { Wd, plotW, pageW } = geometry(times);
   const x = (i) => PAD.l + (i / Math.max(1, n - 1)) * plotW;
@@ -142,7 +142,21 @@ export function lineChart(series, opts) {
     const vr = Math.round(v * 100) / 100;
     yax += `<text class="ax-y" x="${PAD.l - 4}" y="${y(v) + 3}" text-anchor="end">${opts.fmt ? opts.fmt(vr) : Math.round(v)}</text>`;
   }
-  svg += dayAxis(times, x, top, bottom);
+  svg += dayAxis(times, x, top, bottom + 16, true, bottom);
+  // Riga marcata a ogni mezzanotte: sopra lo zero, si spezza all'ora, riparte fino alla base del giorno.
+  const dayList = [];
+  times.forEach((t, i) => {
+    const d = t.slice(0, 10);
+    let g = dayList[dayList.length - 1];
+    if (!g || g.d !== d) dayList.push((g = { d, idx: [], mid: null }));
+    g.idx.push(i);
+    if (t.slice(11, 13) === '12') g.mid = i;
+  });
+  dayList.forEach((g, k) => {
+    if (k === 0) return;
+    const xx = x(g.idx[0]);
+    svg += `<line class="day-sep" x1="${xx}" x2="${xx}" y1="${top}" y2="${bottom}"/><line class="day-sep" x1="${xx}" x2="${xx}" y1="${bottom + 20}" y2="${bottom + 44}"/>`;
+  });
   if (opts.ref) {
     svg += `<line class="ref" x1="${PAD.l}" x2="${Wd - PAD.r}" y1="${y(opts.ref.value)}" y2="${y(opts.ref.value)}"/>`;
     refLabel = `<span class="ref-tag" style="top:${(((y(opts.ref.value) - 4) / H) * 100).toFixed(2)}%">${esc(opts.ref.label)}</span>`;
@@ -150,12 +164,26 @@ export function lineChart(series, opts) {
   // Le linee restano dentro l'area del grafico.
   const clip = `clip-${opts.key}`;
   svg += `<clipPath id="${clip}"><rect x="0" y="${top}" width="${Wd}" height="${bottom - top}"/></clipPath><g clip-path="url(#${clip})">`;
-  for (const id of ids) {
-    if (id === opts.highlight) continue;
-    svg += `<path class="ln-model" d="${path(byModel[id][opts.key], x, y)}"/>`;
+  // Fascia tra il modello più basso e il più alto (al posto di una linea per modello).
+  if (ids.length > 1) {
+    const lo2 = [];
+    const hi2 = [];
+    times.forEach((_, i) => {
+      const v = ids.map((id) => byModel[id][opts.key][i]).filter((q) => q != null);
+      lo2.push(v.length ? Math.min(...v) : null);
+      hi2.push(v.length ? Math.max(...v) : null);
+    });
+    let run = [];
+    const flush = () => {
+      if (run.length > 1) {
+        svg += `<path class="band-models" d="${run.map((i, k) => `${k ? 'L' : 'M'}${x(i).toFixed(1)},${y(hi2[i]).toFixed(1)}`).join('')}${[...run].reverse().map((i) => `L${x(i).toFixed(1)},${y(lo2[i]).toFixed(1)}`).join('')}Z"/>`;
+      }
+      run = [];
+    };
+    hi2.forEach((v, i) => (v == null ? flush() : run.push(i)));
+    flush();
   }
   if (opts.highlight && byModel[opts.highlight]) {
-    svg += `<path class="ln-median dim" d="${path(median[opts.key], x, y)}"/>`;
     svg += `<path class="ln-hl" d="${path(byModel[opts.highlight][opts.key], x, y)}"/>`;
   } else {
     // Dove restano meno di 3 modelli la mediana è incerta: linea tratteggiata.
@@ -171,6 +199,20 @@ export function lineChart(series, opts) {
     }
   }
   svg += '</g>';
+  if (opts.pill) {
+    for (const g of dayList) {
+      const r = opts.pill(g.idx);
+      if (!r) continue;
+      const cx0 = g.mid != null ? x(g.mid) : x((g.idx[0] + g.idx.at(-1)) / 2);
+      const aw = r.dir != null ? 14 : 0;
+      const w = r.text.length * 6.8 + 14 + aw;
+      const cx = Math.max(cx0, PAD.l + w / 2);
+      const fg = r.dark ? '#0a1530' : '#fff';
+      svg += `<rect class="pill" style="fill:${r.color}" x="${cx - w / 2}" y="${bottom + 54}" width="${w}" height="20" rx="10"/>`;
+      if (r.dir != null) svg += `<g transform="translate(${cx - w / 2 + 14},${bottom + 64}) rotate(${r.dir + 180})"><path d="M0,-5 L3.5,3 L0,1 L-3.5,3 Z" style="fill:${fg}"/></g>`;
+      svg += `<text class="pill-t" style="fill:${fg}" x="${cx + aw / 2}" y="${bottom + 68}" text-anchor="middle">${esc(r.text)}</text>`;
+    }
+  }
   if (opts.arrows) {
     opts.arrows.forEach((deg, i) => {
       if (deg == null || times[i].slice(11, 13) % 12 !== 0) return;
