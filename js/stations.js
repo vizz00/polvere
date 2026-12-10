@@ -1,5 +1,5 @@
 // Stazioni meteo in tempo reale: riquadro "Adesso in quota" nella pagina del posto.
-// Dati: Dati Meteo Asti (CC BY 2.5 IT), letti da un piccolo servizio (worker/stazioni.js).
+// Dati: Dati Meteo Asti (CC BY 2.5 IT), SLF e MeteoSvizzera, letti da un piccolo servizio (worker/stazioni.js).
 // (Se STATIONS_URL è vuoto non si scarica nulla.)
 export const STATIONS_URL = 'https://crimson-fog-a5fa.riccardovizzolini0.workers.dev/';
 const SAMPLE_URL = '';

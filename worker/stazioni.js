@@ -1,6 +1,6 @@
 // Servizio gratuito (Cloudflare Worker): legge le stazioni di Dati Meteo Asti / Meteo Valle d'Aosta
 // e le restituisce all'app in formato compatto, con i permessi (CORS) che il sito originale non dà.
-// Dati: Dati Meteo Asti, licenza CC BY 2.5 IT (citare la fonte).
+// Dati: Dati Meteo Asti (CC BY 2.5 IT), SLF, MeteoSvizzera (dati aperti OGD, citare la fonte).
 const SORGENTE = 'https://maps.datimeteoasti.it/api/mapStations';
 // Rettangolo delle zone che interessano (Valle d'Aosta, Valsesia, Ossola, Gressoney, Cervino).
 const AREA = { latMin: 45.55, latMax: 46.65, lonMin: 6.85, lonMax: 8.95 };
@@ -94,6 +94,57 @@ async function slfTutte() {
   return res.filter(Boolean);
 }
 
+// Stazioni MeteoSvizzera (rete SwissMetNet, dati aperti OGD, "Fonte: MeteoSvizzera"): [sigla, nome, quota, lat, lon].
+const SMN = [
+  ['GOR', 'Gornergrat', 3129, 45.983644, 7.785944],
+  ['GSB', 'Gran San Bernardo', 2472, 45.869092, 7.170683],
+  ['GRH', 'Grimsel Hospiz', 1980, 46.571689, 8.333256],
+  ['ROE', 'Robièi', 1898, 46.443067, 8.513389],
+  ['EGH', 'Eggishorn', 2892, 46.426528, 8.092728],
+];
+
+// Ultima riga del CSV a 10 minuti ("..._t_now.csv": separatore ";", ora UTC "gg.mm.aaaa hh:mm", vento in m/s).
+export function smnStazione([code, nome, alt, lat, lon], csv) {
+  const righe = String(csv || '').trim().split(/\r?\n/);
+  if (righe.length < 2) return null;
+  const h = righe[0].split(';');
+  const v = righe[righe.length - 1].split(';');
+  const g = (k) => (h.indexOf(k) < 0 ? null : num(v[h.indexOf(k)]));
+  const m = /^(\d\d)\.(\d\d)\.(\d{4}) (\d\d):(\d\d)$/.exec(v[h.indexOf('reference_timestamp')] || '');
+  if (!m) return null;
+  const kmh = (x) => (x == null ? null : Math.round(x * 36) / 10);
+  return {
+    id: `smn-${code}`,
+    n: `${nome} (MeteoSvizzera)`,
+    alt,
+    lat,
+    lon,
+    ts: `${m[3]}-${m[2]}-${m[1]}T${m[4]}:${m[5]}:00Z`,
+    t: g('tre200s0'),
+    avg: kmh(g('fkl010z0')),
+    gust: kmh(g('fkl010z1')),
+    gmax: null,
+    dir: g('dkl010z0'),
+    snow: g('htoauts0'),
+    rain: null,
+  };
+}
+
+async function smnTutte() {
+  const res = await Promise.all(
+    SMN.map(async (st) => {
+      try {
+        const id = st[0].toLowerCase();
+        const r = await fetch(`https://data.geo.admin.ch/ch.meteoschweiz.ogd-smn/${id}/ogd-smn_${id}_t_now.csv`, { cf: { cacheTtl: 120, cacheEverything: true } });
+        return r.ok ? smnStazione(st, await r.text()) : null;
+      } catch {
+        return null;
+      }
+    }),
+  );
+  return res.filter(Boolean);
+}
+
 export default {
   async fetch(req) {
     const cors = { 'access-control-allow-origin': '*', 'access-control-allow-methods': 'GET', 'content-type': 'application/json; charset=utf-8' };
@@ -101,8 +152,9 @@ export default {
     try {
       const r = await fetch(SORGENTE, { cf: { cacheTtl: 60, cacheEverything: true }, headers: { accept: 'application/json' } });
       if (!r.ok) throw new Error(`sorgente ${r.status}`);
-      const [asti, slf] = [compatta(await r.json()), await slfTutte()];
-      const body = JSON.stringify({ updated: new Date().toISOString(), source: 'Dati Meteo Asti (CC BY 2.5 IT); SLF', stations: [...asti, ...slf] });
+      const asti = compatta(await r.json());
+      const [slf, smn] = await Promise.all([slfTutte(), smnTutte()]);
+      const body = JSON.stringify({ updated: new Date().toISOString(), source: 'Dati Meteo Asti (CC BY 2.5 IT); SLF; MeteoSvizzera', stations: [...asti, ...slf, ...smn] });
       return new Response(body, { headers: { ...cors, 'cache-control': 'public, max-age=60' } });
     } catch (e) {
       return new Response(JSON.stringify({ error: String(e.message || e) }), { status: 502, headers: cors });

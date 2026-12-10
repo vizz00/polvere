@@ -56,3 +56,12 @@ test('nearStations: senza ora di misura la stazione si scarta', () => {
   const l = [{ id: 'a', n: 'a', alt: 3000, lat: 45.934, lon: 7.7, ts: null }];
   assert.equal(nearStations(cervinia, l, NOW).length, 0);
 });
+
+import { smnStazione } from '../worker/stazioni.js';
+test('smnStazione: ultima riga CSV, m/s -> km/h, ora UTC, neve vuota = null', () => {
+  const csv = 'station_abbr;reference_timestamp;tre200s0;fkl010z1;fkl010z0;dkl010z0;htoauts0\r\nGOR;10.12.2026 07:40;-6.9;8.6;9;15;\r\nGOR;10.12.2026 07:50;-6.2;11;7.6;357;\r\n';
+  const r = smnStazione(['GOR', 'Gornergrat', 3129, 45.98, 7.78], csv);
+  assert.deepEqual([r.id, r.t, r.avg, r.gust, r.dir, r.snow, r.ts], ['smn-GOR', -6.2, 27.4, 39.6, 357, null, '2026-12-10T07:50:00Z']);
+  assert.equal(minutesAgo(r.ts, Date.parse('2026-12-10T08:00:00Z')), 10);
+  assert.equal(smnStazione(['X', 'x', 1, 1, 1], ''), null);
+});
