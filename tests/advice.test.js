@@ -135,3 +135,32 @@ test('retrospettiva: neve e vento di due giorni prima, ieri e oggi', () => {
   assert.match(j.facts.wind, /^fino a 10 km\/h \(10, 10, 10\)/);
   assert.equal(j.facts.bulletin, 'non ancora uscito');
 });
+
+// Idee da Meteo Morris (10/12): fondo vecchio, strati di temperatura, giorni nuvolosi o ventosi.
+test('fondo vecchio grosso: più punti di uno sottile', () => {
+  const base = (cm) => ({ ...entry('A', [20, 0, 0], [win('aperta')], [day('p', 0)]), stationBase: { cm, name: 'S', alt: 2500 } });
+  assert.ok(judgeDay(base(120), 0).score > judgeDay(base(30), 0).score);
+});
+test('tanta neve fresca su fondo sottile: avviso', () => {
+  const e = { ...entry('A', [30, 0, 0], [win('aperta')], [day('p', 0)]), stationBase: { cm: 12, name: 'S', alt: 2500 } };
+  assert.ok(judgeDay(e, 0).flags.some((f) => f.includes('fondo sottile')));
+});
+test('neve calda dopo neve fredda: avviso strati', () => {
+  const e = entry('A', [0, 0, 0], [win('aperta')], [day('p1', 10, { tSnow: -10 })]);
+  e.summary.days[0] = day('d0', 10, { tSnow: -3 });
+  assert.ok(judgeDay(e, 0).flags.some((f) => f.includes('strati')));
+});
+test('giorno nuvoloso: posto alto scende, posto basso sale', () => {
+  const mk = (id, top) => {
+    const e = { ...entry(id, [10, 0, 0], [win('aperta')]), top };
+    e.summary.days[0].cloud = 90;
+    return e;
+  };
+  const sereno = { ...entry('S', [10, 0, 0], [win('aperta')]), top: 3400 };
+  sereno.summary.days[0].cloud = 10;
+  const alto = judgeDay(mk('H', 3400), 0);
+  const basso = judgeDay(mk('L', 1900), 0);
+  assert.ok(basso.score > alto.score);
+  assert.ok(judgeDay(sereno, 0).score > alto.score); // col sereno nessun premio, ma nemmeno malus
+  assert.equal(judgeDay(sereno, 0).score, judgeDay({ ...sereno, top: 1900 }, 0).score); // sereno: la quota non conta
+});

@@ -25,6 +25,21 @@ export const ADVICE = {
   homeBonus: 3, // punti in più per chi è vicino a casa
   gradeMalus: 3, // punti in meno con bollettino grado 3
   uncertain: 2.5, // massimo/mediana dei modelli oltre cui diciamo che non sono d'accordo
+  // Fondo vecchio (idea Meteo Morris): conta la neve che c'era già sotto la fresca.
+  baseCap: 150, // cm: oltre, il fondo non dà altri punti
+  baseStep: 25, // cm di fondo per ogni punto in più
+  thinBase: 20, // cm: neve vecchia sotto questo = fondo sottile
+  thinFresh: 20, // cm in 3 giorni: tanta neve fresca su fondo sottile = avviso
+  thinMalus: 2,
+  // Neve calda e pesante sopra neve fredda e leggera nella stessa nevicata: strati instabili.
+  layerJump: 4, // °C di differenza tra due giorni di neve
+  layerMalus: 2,
+  // Giorno nuvoloso o ventoso: i posti alti scendono, quelli bassi (più riparati) salgono.
+  badCloud: 70, // % di nuvole nelle ore di giorno
+  highTop: 2400, // m di quota della cima: da qui in su il posto è "alto"
+  highStep: 300, // m sopra highTop per ogni punto in meno (al massimo 4)
+  lowTop: 2000, // m: cima fino a qui = posto basso e riparato
+  lowBonus: 2,
 };
 
 const median = (xs) => {
@@ -40,6 +55,8 @@ export const weekdayName = (iso) => WEEKDAY[new Date(`${iso}T12:00:00Z`).getUTCD
 export const dayLabel = (iso, i) => (i === 0 ? 'oggi' : i === 1 ? 'domani' : i === 2 ? 'dopodomani' : weekdayName(iso));
 
 const snowOf = (day) => day?.snow?.median ?? 0;
+// Temperatura mentre nevica (mediana dei modelli che fanno nevicare almeno 1 cm).
+const snowTempOf = (day) => (day?.models ? median(Object.values(day.models).map((m) => (m.snow >= 1 ? m.tSnow : null))) : null);
 
 /** Neve caduta negli ultimi giorni passati (cm, mediana dei modelli): tutto quello che sappiamo del fondo. */
 export function recentBase(past) {
@@ -96,6 +113,29 @@ export function judgeDay(entry, i, home = null) {
   else if (d.tMax != null && d.tMax < -8) flag('molto freddo');
   if (w.noBulletin && w.status !== 'chiusa') reasons.push('senza bollettino');
 
+  // Fondo vecchio: neve misurata meno quella caduta negli ultimi giorni passati.
+  const all3 = [...past, ...summary.days];
+  const fresh3 = sum(all3.slice(Math.max(0, past.length + i - 2), past.length + i + 1).map(snowOf));
+  const oldBase = sb ? Math.max(0, sb.cm - sum(past.map(snowOf))) : null;
+  const thin = oldBase != null && oldBase < ADVICE.thinBase && fresh3 >= ADVICE.thinFresh;
+  if (thin && w.status !== 'chiusa') flag('tanta neve fresca su fondo sottile');
+
+  // Strati: nei giorni di neve fino a questo, un giorno di neve molto più calda dopo uno di neve fredda.
+  const snowDays = [...past, ...summary.days.slice(0, i + 1)].slice(-3).filter((x) => snowOf(x) >= ADVICE.dayMin);
+  const temps = snowDays.map(snowTempOf).filter((t) => t != null);
+  let layered = false;
+  for (let a = 0; a < temps.length; a++) for (let b = a + 1; b < temps.length; b++) if (temps[b] - temps[a] >= ADVICE.layerJump) layered = true;
+  if (layered && w.status !== 'chiusa') flag('neve pesante sopra neve leggera: strati deboli');
+
+  // Giorno nuvoloso o ventoso: in alto poca visibilità e neve spostata, meglio i posti più bassi.
+  const top = entry.top ?? elev;
+  const badDay = (d.cloud != null && d.cloud >= ADVICE.badCloud) || (wind != null && wind >= ADVICE.windStrong);
+  let topAdj = 0;
+  if (badDay && top >= ADVICE.highTop) {
+    topAdj = -Math.min(4, 1 + Math.floor((top - ADVICE.highTop) / ADVICE.highStep));
+    if (w.status !== 'chiusa') flag('nuvole o vento: in alto peggio');
+  } else if (badDay && top <= ADVICE.lowTop) topAdj = ADVICE.lowBonus;
+
 
   // Retrospettiva: i due giorni prima e il giorno stesso, in fila (neve e vento).
   const all = [...past, ...summary.days];
@@ -150,7 +190,7 @@ export function judgeDay(entry, i, home = null) {
   // Punteggio per ordinare dentro lo stesso gruppo: neve nuova, fondo, meno vento.
   // Casa dell'utente (facoltativa): piccolo vantaggio ai posti raggiungibili in circa 2 ore.
   const near = !!home && entry.lat != null && km(home, entry) <= ADVICE.homeKm;
-  const score = (pw?.score ?? 0) + Math.min(sb ? sb.cm : 0, 40) / 8 - (wind != null && wind >= ADVICE.windStrong ? 4 : 0) + (near ? ADVICE.homeBonus : 0) - (w.bulletinMax >= 3 ? ADVICE.gradeMalus : 0);
+  const score = (pw?.score ?? 0) + Math.min(oldBase ?? 0, ADVICE.baseCap) / ADVICE.baseStep - (thin ? ADVICE.thinMalus : 0) - (layered ? ADVICE.layerMalus : 0) + topAdj - (wind != null && wind >= ADVICE.windStrong ? 4 : 0) + (near ? ADVICE.homeBonus : 0) - (w.bulletinMax >= 3 ? ADVICE.gradeMalus : 0);
   return { id: entry.id, name: entry.name, elev, verdict, score, near, reasons: reasons.slice(0, 4), flags: flags.slice(0, 3), facts, summary: { snow3, windWord: windSum, windStrong: windTop >= ADVICE.windStrong, bulletin: bulSum }, bulletinMax: w.bulletinMax ?? null };
 }
 
