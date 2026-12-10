@@ -214,6 +214,15 @@ export function snowBars(series, opts = {}) {
     svg += `<line class="grid" x1="${PAD.l}" x2="${Wd - PAD.r}" y1="${y(v)}" y2="${y(v)}"/>`;
     yax += `<text class="ax-y" x="${PAD.l - 4}" y="${y(v) + 3}" text-anchor="end">${v}cm</text>`;
   }
+  // Giorni alternati con lo sfondo più chiaro e riga di mezzanotte ben visibile, fino alle pillole.
+  const dayKeys = [...new Set(times.map((t) => t.slice(0, 10)))];
+  dayKeys.forEach((d, k) => {
+    const idx = times.map((t, i) => (t.startsWith(d) ? i : -1)).filter((i) => i >= 0);
+    const x1 = k === 0 ? PAD.l : x(idx[0]);
+    const x2 = Math.min(Wd - PAD.r, x(idx.at(-1)) + slotW);
+    if (k % 2 === 1) svg += `<rect class="day-band" x="${x1}" y="${t0}" width="${x2 - x1}" height="${H - t0 - 4}" rx="6"/>`;
+    if (k > 0) svg += `<line class="day-sep" x1="${x1}" x2="${x1}" y1="${t0}" y2="${H - 4}"/>`;
+  });
   svg += dayAxis(times, x, t0, bottom + 16);
   for (const s of slots) {
     const cx = x(s.i) + slotW / 2;
