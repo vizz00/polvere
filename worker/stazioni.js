@@ -84,6 +84,32 @@ const SLF = [
   ['ZER4', 'Stafelalp', 2408, 45.9980, 7.7024],
 ];
 
+// Seconda parte delle stazioni SLF (richiesta "?p=2"): il piano gratuito di Cloudflare permette 50 richieste per chiamata,
+// quindi l'app chiede il Worker due volte e unisce i risultati. Aggiunte per le località svizzere (neve al suolo).
+const SLF2 = [
+  ['BED4', 'Sabbioni', 2305, 46.5256, 8.4964],
+  ['GOS3', 'Gütsch', 2209, 46.6564, 8.6070],
+  ['URS2', 'Giltnasen', 2169, 46.5868, 8.5139],
+  ['NAR2', 'Bassa di Nara', 2077, 46.4730, 8.8686],
+  ['ANV3', 'Tracuit', 2589, 46.1212, 7.6564],
+  ['STN2', 'Oberer Stelligletscher', 2914, 46.1678, 7.7506],
+  ['FNH2', 'L\'Ecreuleuse', 2252, 46.1008, 6.9641],
+  ['VDS2', 'Donin du Jour', 2385, 46.3215, 7.3675],
+  ['TRU2', 'Trubelboden', 2459, 46.3710, 7.5856],
+  ['ADE2', 'Engstligenalp', 2304, 46.4344, 7.5826],
+  ['ILI2', 'Les Collines', 2022, 46.1914, 6.8278],
+  ['BEV2', 'Valetta', 2512, 46.5396, 9.8371],
+  ['WFJ2', 'Weissfluhjoch', 2536, 46.8296, 9.8093],
+  ['SLF2', 'Davos Stilli (SLF)', 1563, 46.8128, 9.8483],
+  ['TIT2', 'Titlisboden', 2149, 46.7860, 8.4095],
+  ['FIR2', 'Schmidigen-Bidmeren', 2111, 46.6688, 8.0644],
+  ['LUK2', 'Lai Verd', 2555, 46.6042, 8.7835],
+  ['PUZ2', 'Ils Plauns', 2196, 46.6264, 8.8625],
+  ['VLS2', 'Alp Calasa', 2064, 46.6744, 9.2052],
+  ['ARO3', 'Bréona', 2602, 46.0874, 7.5621],
+  ['JUL2', 'Vairana', 2426, 46.4785, 9.6923],
+];
+
 // Ultima misura di una stazione SLF (valori ogni 30 minuti; vento in m/s, qui in km/h).
 export function slfStazione([code, nome, alt, lat, lon], righe) {
   const r = Array.isArray(righe) ? righe[righe.length - 1] : null;
@@ -106,9 +132,9 @@ export function slfStazione([code, nome, alt, lat, lon], righe) {
   };
 }
 
-async function slfTutte() {
+async function slfTutte(elenco = SLF) {
   const res = await Promise.all(
-    SLF.map(async (st) => {
+    elenco.map(async (st) => {
       try {
         const r = await fetch(`https://measurement-api.slf.ch/public/api/imis/station/${st[0]}/measurements`, { cf: { cacheTtl: 120, cacheEverything: true } });
         return r.ok ? slfStazione(st, await r.json()) : null;
@@ -252,11 +278,18 @@ async function lombardiaTutte() {
   }
 }
 
+export { SLF, SLF2 };
+
 export default {
   async fetch(req) {
     const cors = { 'access-control-allow-origin': '*', 'access-control-allow-methods': 'GET', 'content-type': 'application/json; charset=utf-8' };
     if (req.method === 'OPTIONS') return new Response(null, { headers: cors });
     try {
+      if (new URL(req.url).searchParams.get('p') === '2') {
+        const extra = await slfTutte(SLF2);
+        const body2 = JSON.stringify({ updated: new Date().toISOString(), source: 'SLF', stations: extra });
+        return new Response(body2, { headers: { ...cors, 'cache-control': 'public, max-age=60' } });
+      }
       const r = await fetch(SORGENTE, { cf: { cacheTtl: 60, cacheEverything: true }, headers: { accept: 'application/json' } });
       if (!r.ok) throw new Error(`sorgente ${r.status}`);
       const asti = compatta(await r.json());
