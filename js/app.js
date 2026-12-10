@@ -13,6 +13,7 @@ import { loadAvalanche, romeDate } from './avalanche.js';
 import { avalPlaceBlock, avalPage } from './avalanche-view.js';
 import { evaluateWindows, statusLabel, SECTORS, RULES } from './window.js';
 import { renderSeason } from './season-view.js';
+import { loadStations, nearStations, minutesAgo } from './stations.js';
 import { exportLink, readCode, mergeImport, transferPage } from './transfer.js';
 
 const app = document.getElementById('app');
@@ -38,6 +39,7 @@ const state = {
   info: { chart: false, powder: false, window: false }, // spiegazioni aperte con il tasto ⓘ
   menu: false, // menù ⋯ della pagina del posto
   reorder: false, // riordino manuale dei preferiti aperto
+  stations: null, // stazioni in tempo reale { data, error, loading, at }
 };
 
 // ---------- utilità ----------
@@ -201,6 +203,13 @@ document.addEventListener(
   'toggle',
   (e) => {
     // Sezione Prossimi 3 giorni aperta o chiusa: si ricorda (senza ridisegnare la pagina).
+    if (e.target.matches?.('[data-stations]')) {
+      if (state.prefs.stationsOpen !== e.target.open) {
+        state.prefs = { ...state.prefs, stationsOpen: e.target.open };
+        savePrefs(state.prefs);
+      }
+      return;
+    }
     if (e.target.matches?.('[data-windows]')) {
       if (state.prefs.windowsOpen !== e.target.open) {
         state.prefs = { ...state.prefs, windowsOpen: e.target.open };
@@ -769,6 +778,57 @@ async function ensureDetail(place, band, force = false) {
   if (route().tab === 'posto') render();
 }
 
+// Stazioni in tempo reale: si scaricano aprendo un posto e si riscaricano dopo 5 minuti.
+async function ensureStations() {
+  const st = state.stations;
+  if (st && (st.loading || (st.at && Date.now() - st.at < 5 * 60000))) return;
+  state.stations = { ...(st || {}), loading: true };
+  try {
+    state.stations = { data: await loadStations(), error: null, loading: false, at: Date.now() };
+  } catch (err) {
+    console.error(err);
+    state.stations = { data: st?.data || null, error: 'Stazioni non raggiungibili.', loading: false, at: Date.now() };
+  }
+  if (route().tab === 'posto') render();
+}
+
+const stationName = (n) => {
+  const t = n.replace(/\s*\([A-Z]{2}\)\s*$/, '');
+  return t.includes(',') ? t.replace(/^[^,]+,\s*(loc\.|fraz\.)?\s*/i, '') : t;
+};
+const fmtN = (v) => (v == null ? '–' : String(Math.round(v)));
+
+// Riquadro "Adesso in quota": vento, raffica, temperatura e neve misurati dalle stazioni vicine.
+function stationsBlock(place) {
+  const st = state.stations;
+  if (!st || st.loading) return '<p class="loading">Cerco le stazioni vicine…</p>';
+  if (!st.data) return `<section class="stations st-plain"><h2 class="st-title">Adesso in quota</h2><p class="muted">${esc(st.error || 'Nessun dato.')}</p></section>`;
+  const list = nearStations(place, st.data.stations);
+  if (!list.length) return '';
+  const rows = list
+    .map((s) => {
+      const ago = minutesAgo(s.ts);
+      const old = !st.data.example && ago != null && ago > 90;
+      const g = Math.max(s.gust ?? 0, s.avg ?? 0); // la raffica non è mai sotto la media
+      const snow = s.snow == null ? null : Math.max(0, s.snow);
+      const lvl = g >= 70 ? 'st-hi' : g >= 50 ? 'st-mid' : '';
+      return `<div class="st-row${old ? ' st-old' : ''}">
+        <span class="st-name">${esc(stationName(s.n))}<small>${Math.round(s.alt)} m${ago != null ? ` · ${ago < 1 ? 'adesso' : ago < 60 ? `${ago} min fa` : `${Math.round(ago / 60)} h fa`}` : ''}</small></span>
+        <span class="st-w ${lvl}" title="Vento medio / raffica${s.gmax != null ? `, raffica massima di oggi ${Math.round(s.gmax)} km/h` : ''}">${windArrow(s.dir)}<b>${fmtN(s.avg)}</b><span class="st-g">/${fmtN(s.avg == null && s.gust == null ? null : g)}</span><small>km/h</small></span>
+        <span class="st-t" title="Temperatura">${s.t == null ? '–' : `${s.t.toFixed(1).replace('.', ',')}°`}</span>
+        <span class="st-s" title="Neve al suolo">${snow == null ? '' : `<b>${Math.round(snow)}</b><small>cm</small>`}</span>
+      </div>`;
+    })
+    .join('');
+  return `<details class="stations" data-stations ${state.prefs.stationsOpen === false ? '' : 'open'}>
+    <summary><h2 class="st-title">Adesso in quota${st.data.example ? ' <small class="st-ex">dati di prova, non in tempo reale</small>' : ''}</h2>
+      <svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></summary>
+    <div class="st-head"><span></span><span>vento / raffica</span><span>temp.</span><span>neve</span></div>
+    ${rows}
+    <p class="st-src">Dati: Dati Meteo Asti · SLF</p>
+  </details>`;
+}
+
 // Larghezza utile per i grafici: quella della pagina meno margini e bordo della scheda.
 function chartPx() {
   const cs = getComputedStyle(app);
@@ -902,6 +962,7 @@ function renderDetail(id, params) {
   const sel0 = params.get('giorno');
   if (sel0 && state.scrolledDay !== location.hash) openDays.add(`${place.id}|${sel0}`);
   ensureDetail(place, band);
+  ensureStations();
   const s = summaryOf(place, band);
   const card = s ? snowCard(place, { detail: true }) : '';
 
@@ -922,6 +983,7 @@ function renderDetail(id, params) {
     ${place.single ? `<p class="place-sub">Quota ${place.elevations.valle} m</p>` : ''}
     ${place.single ? '' : `<div class="toolbar">${bandSwitch(place)}</div>`}
     <div class="detail-card">${card.replace(/<header[\s\S]*?<\/header>/, '').replace(/<footer[\s\S]*<\/footer>/, '')}</div>
+    ${stationsBlock(place)}
     ${chartBlock(place, band)}
     ${avalPlaceBlock(place, state.aval, { heading: 'Bollettino valanghe' })}
     ${windowSection(place, band, params.get('giorno'))}

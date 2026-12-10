@@ -1,0 +1,58 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { nearStations, minutesAgo, distKm } from '../js/stations.js';
+import { compatta } from '../worker/stazioni.js';
+
+const NOW = new Date(2026, 11, 9, 18, 0).getTime();
+const cervinia = { lat: 45.936, lon: 7.631 };
+const st = (n, alt, lat, lon, ts, extra = {}) => ({ id: n, n, alt, lat, lon, ts, ...extra });
+
+test('minutesAgo legge l\'ora locale della stazione', () => {
+  assert.equal(minutesAgo('2026-12-09 17:30:00', NOW), 30);
+  assert.equal(minutesAgo(null, NOW), null);
+});
+
+test('distKm: Cervinia - Plateau Rosa circa 5 km', () => {
+  const d = distKm(cervinia, { lat: 45.934, lon: 7.708 });
+  assert.ok(d > 4 && d < 7, String(d));
+});
+
+test('nearStations: le 3 più alte vicine (ordinate dal basso), scarta lontane, basse e ferme; aggiunge una con la neve', () => {
+  const list = [
+    st('a', 3467, 45.934, 7.708, '2026-12-09 17:50:00'),
+    st('b', 3125, 45.95, 7.7, '2026-12-09 17:50:00'),
+    st('c', 2814, 45.93, 7.68, '2026-12-09 17:50:00'),
+    st('d', 2600, 45.94, 7.66, '2026-12-09 17:50:00', { snow: 30 }),
+    st('e', 2864, 45.91, 7.68, '2026-11-22 22:00:00'), // ferma
+    st('f', 3300, 45.2, 7.0, '2026-12-09 17:50:00'), // lontana
+    st('g', 1500, 45.93, 7.63, '2026-12-09 17:50:00'), // bassa
+  ];
+  assert.deepEqual(nearStations(cervinia, list, NOW).map((s) => s.id), ['d', 'c', 'b', 'a']);
+});
+
+test('compatta: tiene la zona e trasforma i campi', () => {
+  const j = { markers: { data: [
+    { id: 'x', name: 'Prova', altitude: '3000', lat: '45.9', long: '7.7', latest_values: { system: { timestamp: '2026-12-09 17:00:00' }, temperature: { current: '-5.0' }, wind: { avg_speed_kmh: { current: '20' }, gust_speed_kmh: { current: '30', max: { value: '45' }, direction: { current: { degree: '270' } } } }, rain: { today: '0.0' } } },
+    { id: 'y', name: 'Fuori', altitude: '3000', lat: '40', long: '10', latest_values: {} },
+    { id: 'z', name: 'Bassa senza neve', altitude: '300', lat: '45.9', long: '7.7', latest_values: {} },
+  ] } };
+  const r = compatta(j);
+  assert.equal(r.length, 1);
+  assert.deepEqual([r[0].avg, r[0].gust, r[0].gmax, r[0].dir, r[0].t, r[0].snow], [20, 30, 45, 270, -5, null]);
+});
+
+import { slfStazione } from '../worker/stazioni.js';
+test('slfStazione: ultima misura, m/s -> km/h, ora UTC', () => {
+  const r = slfStazione(['ZER1', 'Platthorn', 3345, 46.05, 7.73], [
+    { measure_date: '2026-12-09T10:00:00Z', VW_30MIN_MEAN: 1, VW_30MIN_MAX: 2 },
+    { measure_date: '2026-12-09T10:30:00Z', VW_30MIN_MEAN: 10, VW_30MIN_MAX: 15.5, DW_30MIN_MEAN: 270, TA_30MIN_MEAN: -9.2, HS: 44.5 },
+  ]);
+  assert.deepEqual([r.id, r.avg, r.gust, r.dir, r.t, r.snow], ['slf-ZER1', 36, 55.8, 270, -9.2, 44.5]);
+  assert.equal(minutesAgo(r.ts, Date.parse('2026-12-09T11:00:00Z')), 30);
+  assert.equal(slfStazione(['X', 'x', 1, 1, 1], []), null);
+});
+
+test('nearStations: senza ora di misura la stazione si scarta', () => {
+  const l = [{ id: 'a', n: 'a', alt: 3000, lat: 45.934, lon: 7.7, ts: null }];
+  assert.equal(nearStations(cervinia, l, NOW).length, 0);
+});
