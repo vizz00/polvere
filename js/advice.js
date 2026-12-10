@@ -59,20 +59,25 @@ export function judgeDay(entry, i, home = null) {
   const snow = snowOf(d);
   const wind = d.wind?.speed ?? null;
   const reasons = [];
+  const flags = []; // avvisi (pericolo, vento, caldo...) da mostrare a parte
+  const flag = (t) => {
+    reasons.push(t);
+    flags.push(t);
+  };
 
   // Pericolo: bollettino e segnali (js/window.js).
   const critical = w.signals.find((s) => s.id === 'critical' && s.level !== 'info');
   if (w.status === 'chiusa') {
-    if (w.bulletinMax >= 4) reasons.push(`pericolo valanghe ${w.bulletinMax} (forte)`);
-    else if (w.signals.some((s) => s.id === 'rain')) reasons.push('pioggia sulla neve');
-    else if (critical) reasons.push('troppa neve fresca insieme');
-    else if (w.signals.some((s) => s.id === 'noRefreeze')) reasons.push('notte sopra 0 °C, neve molle');
-    else reasons.push('segnali di pericolo');
+    if (w.bulletinMax >= 4) flag(`pericolo valanghe ${w.bulletinMax} (forte)`);
+    else if (w.signals.some((s) => s.id === 'rain')) flag('pioggia sulla neve');
+    else if (critical) flag('troppa neve fresca insieme');
+    else if (w.signals.some((s) => s.id === 'noRefreeze')) flag('notte sopra 0 °C, neve molle');
+    else flag('segnali di pericolo');
   } else {
-    if (w.bulletinMax >= 3) reasons.push(`pericolo valanghe ${w.bulletinMax} (marcato)`);
-    if (critical) reasons.push('molta neve fresca: attenzione');
-    if (w.signals.some((s) => s.id === 'windSlab' && s.level === 'avviso')) reasons.push('accumuli di neve ventata');
-    if (w.signals.some((s) => s.id === 'firstSun')) reasons.push('primo sole dopo la nevicata');
+    if (w.bulletinMax >= 3) flag(`pericolo valanghe ${w.bulletinMax} (marcato)`);
+    if (critical) flag('molta neve fresca: attenzione');
+    if (w.signals.some((s) => s.id === 'windSlab' && s.level === 'avviso')) flag('accumuli di neve ventata');
+    if (w.signals.some((s) => s.id === 'firstSun')) flag('primo sole dopo la nevicata');
   }
 
   // Neve.
@@ -86,22 +91,43 @@ export function judgeDay(entry, i, home = null) {
   if (sb) reasons.push(`fondo ${Math.round(sb.cm)} cm (${sb.name}, ${Math.round(sb.alt)} m)`);
 
   // Vento e temperatura.
-  if (wind != null && wind >= ADVICE.windStrong) reasons.push(`vento forte in quota (${Math.round(wind)} km/h)`);
+  if (wind != null && wind >= ADVICE.windStrong) flag(`vento forte in quota (${Math.round(wind)} km/h)`);
   else if (wind != null && wind < 20 && snow >= ADVICE.dayMin) reasons.push('vento debole');
-  if (d.freezingMax != null && d.freezingMax > elev + 200) reasons.push('zero termico sopra la quota');
-  else if (d.tMax != null && d.tMax > 1 && w.status !== 'chiusa') reasons.push('caldo, neve che si appesantisce');
-  else if (d.tMax != null && d.tMax < -8) reasons.push('molto freddo');
+  if (d.freezingMax != null && d.freezingMax > elev + 200) flag('zero termico sopra la quota');
+  else if (d.tMax != null && d.tMax > 1 && w.status !== 'chiusa') flag('caldo, neve che si appesantisce');
+  else if (d.tMax != null && d.tMax < -8) flag('molto freddo');
   if (w.noBulletin && w.status !== 'chiusa') reasons.push('senza bollettino');
+
+
+  // Retrospettiva: i due giorni prima e il giorno stesso, in fila (neve e vento).
+  const all = [...past, ...summary.days];
+  const at = past.length + i;
+  const span = [at - 2, at - 1, at].map((k) => all[k]);
+  const series = (get, round) => span.map((x) => (x == null || get(x) == null ? '–' : round(get(x))));
+  const snows = series(snowOf, (v) => String(cm(v)));
+  const winds = series((x) => x.wind?.speed, (v) => String(Math.round(v)));
+  const fmt = (a) => `${a[0]} · ${a[1]} → ${a[2]}`;
+  const windWord = wind == null ? '' : wind >= ADVICE.windNo ? 'molto forte' : wind >= ADVICE.windStrong ? 'forte' : wind >= 20 ? 'moderato' : 'debole';
+  const q = pw?.label && pw.score >= 4 ? `polvere ${pw.label.toLowerCase()}${pw.ratio >= 12 ? ', leggera' : ''}` : '';
+  const facts = {
+    snow: `${fmt(snows)} cm${q ? ` · ${q}` : ''}`,
+    wind: `${fmt(winds)} km/h${windWord ? ` · ${windWord}` : ''}`,
+    base: sb ? `${Math.round(sb.cm)} cm · ${sb.name}, ${Math.round(sb.alt)} m` : `nessuna stazione vicina · ${cm(base)} cm di neve in 7 giorni`,
+    bulletin: w.bulletinMax != null ? `grado ${w.bulletinMax}${w.bulletinMax >= 4 ? ' (forte)' : w.bulletinMax === 3 ? ' (marcato)' : ''}` : 'non ancora uscito',
+  };
 
   let verdict;
   if (w.status === 'chiusa') verdict = 'no';
   else if (w.status === 'avvisi' || w.status === 'meteo') verdict = 'cautela';
   else verdict = pw?.score >= 4 || (sb ? sb.cm >= ADVICE.stationOk : base >= ADVICE.baseOk) ? 'vai' : 'cautela';
+  // Senza bollettino mai "vai qui": al massimo con cautela (il bollettino ha l'ultima parola).
+  if (verdict === 'vai' && w.noBulletin) verdict = 'cautela';
   // Vento troppo forte: meglio di no, anche con tanta neve.
   const gust = d.gustMax ?? null;
   if ((wind != null && wind >= ADVICE.windNo) || (gust != null && gust >= ADVICE.gustNo)) {
     verdict = 'no';
-    reasons.unshift(wind != null && wind >= ADVICE.windNo ? `vento molto forte (${Math.round(wind)} km/h)` : `raffiche fortissime (${Math.round(gust)} km/h)`);
+    flags.unshift(wind != null && wind >= ADVICE.windNo ? `vento molto forte (${Math.round(wind)} km/h)` : `raffiche fortissime (${Math.round(gust)} km/h)`);
+    reasons.unshift(flags[0]);
   }
   // Fondo misurato dalla stazione: poco fondo abbassa il giudizio, una grossa nevicata lo rialza di un gradino.
   if (sb && verdict !== 'no') {
@@ -118,7 +144,7 @@ export function judgeDay(entry, i, home = null) {
   // Casa dell'utente (facoltativa): piccolo vantaggio ai posti raggiungibili in circa 2 ore.
   const near = !!home && entry.lat != null && km(home, entry) <= ADVICE.homeKm;
   const score = (pw?.score ?? 0) + Math.min(sb ? sb.cm : base, 40) / 8 - (wind != null && wind >= ADVICE.windStrong ? 4 : 0) + (near ? ADVICE.homeBonus : 0) - (w.bulletinMax >= 3 ? ADVICE.gradeMalus : 0);
-  return { id: entry.id, name: entry.name, elev, verdict, score, near, reasons: reasons.slice(0, 4), bulletinMax: w.bulletinMax ?? null };
+  return { id: entry.id, name: entry.name, elev, verdict, score, near, reasons: reasons.slice(0, 4), flags: flags.slice(0, 3), facts, bulletinMax: w.bulletinMax ?? null };
 }
 
 /** La perturbazione in 2-4 frasi, dai posti dell'elenco (quota metà, mediana dei modelli). */

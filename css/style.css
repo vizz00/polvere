@@ -823,3 +823,9 @@ h1, h2, h3, .page-title, .summary-main, .total-num, .place-head .ss-cell b, .dl 
 .linkish { background: none; border: 0; color: var(--accent); font: inherit; padding: 10px 0; cursor: pointer; }
 .home-results { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
 .home-pick { width: 100%; text-align: left; min-height: 44px; border-radius: 10px; border: 1px solid var(--line); background: var(--card); color: var(--text); padding: 0 12px; font: inherit; cursor: pointer; }
+.adv-legend { margin: -4px 0 10px; font-size: 12px; color: var(--muted); }
+.adv-facts { display: grid; grid-template-columns: auto 1fr; gap: 2px 10px; margin-top: 4px; font-size: 13px; line-height: 1.35; }
+.adv-k { color: var(--muted); }
+.adv-v { color: var(--text); }
+.adv-flags { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px; }
+.adv-flag { font-size: 12px; font-weight: 600; color: var(--win-warn); border: 1px solid currentColor; border-radius: 6px; padding: 0 6px; line-height: 18px; }

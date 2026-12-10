@@ -122,3 +122,16 @@ test('vicino a casa: più in alto; bollettino 3: più in basso', () => {
   const g3 = { ...entry('G3', [20, 0, 0], [win('avvisi', { bulletinMax: 3 })]), lat: 45.9, lon: 8.9 };
   assert.ok(judgeDay(g3, 0, LEG).score < judgeDay(vicino, 0, LEG).score);
 });
+
+test('senza bollettino mai "vai qui"', () => {
+  const w = [win('aperta', { noBulletin: true }), win('aperta'), win('aperta')];
+  assert.equal(judgeDay(entry('A', [20, 0, 0], w), 0).verdict, 'cautela');
+});
+test('retrospettiva: neve e vento di due giorni prima, ieri e oggi', () => {
+  const w = [win('aperta'), win('aperta'), win('aperta')];
+  const e = entry('A', [20, 0, 0], w, [day('p0', 3), day('p1', 5)]);
+  const j = judgeDay(e, 0);
+  assert.match(j.facts.snow, /^3 · 5 → 20 cm/);
+  assert.match(j.facts.wind, /^10 · 10 → 10 km\/h/);
+  assert.equal(j.facts.bulletin, 'non ancora uscito');
+});

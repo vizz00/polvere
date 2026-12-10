@@ -440,7 +440,11 @@ function renderAdvice() {
       .join('');
     const SHOW = { vai: 8, cautela: 5, no: 0 }; // il resto sta dietro "Altri"
     const item = (x) => {
-      const inner = `<span class="adv-name">${esc(x.name)}${x.near ? ' <span class="adv-near" title="Circa 2 ore di macchina o meno da casa">vicino</span>' : ''}</span><span class="adv-why">${x.reasons.map(esc).join(' · ')}</span>`;
+      const rows = [['Neve', x.facts.snow], ['Vento', x.facts.wind], ['Fondo', x.facts.base], ['Bollettino', x.facts.bulletin]]
+        .map(([k, v]) => `<span class="adv-k">${k}</span><span class="adv-v">${esc(v)}</span>`)
+        .join('');
+      const flags = x.flags.length ? `<span class="adv-flags">${x.flags.map((f) => `<span class="adv-flag">${esc(f)}</span>`).join('')}</span>` : '';
+      const inner = `<span class="adv-name">${esc(x.name)}${x.near ? ' <span class="adv-near" title="Circa 2 ore di macchina o meno da casa">vicino</span>' : ''}</span><span class="adv-facts">${rows}</span>${flags}`;
       return `<li>${x.preset ? `<a href="#/consiglio" data-advice-pin="${esc(x.id)}">${inner}</a>` : `<a href="#/posto/${esc(x.id)}?giorno=${day.date}">${inner}</a>`}</li>`;
     };
     const group = ([key, title, cls]) => {
@@ -458,6 +462,7 @@ function renderAdvice() {
     const stale = a.data.stale ? `<p class="status stale">Senza rete: dati di ${timeAgo(a.data.fetchedAt)}</p>` : '';
     body = `${stale}${storm}
       <div class="adv-days" role="tablist" aria-label="Giorno">${tabs}</div>
+      <p class="adv-legend">Neve e vento: due giorni prima · il giorno prima → il giorno scelto.</p>
       ${ADVICE_GROUPS.map(group).join('')}${none}
       <p class="adv-note">Un consiglio sulla neve e sul meteo, non un via libera: leggi sempre il bollettino valanghe e valuta sul posto. Sono tutti i posti della mappa e quelli che hai aggiunto, a quota di metà. Previsione aggiornata ${timeAgo(a.data.fetchedAt)}.</p>
       ${homeBlock()}`;
