@@ -112,7 +112,7 @@ export function judgeDay(entry, i) {
   }
 
   // Punteggio per ordinare dentro lo stesso gruppo: neve nuova, fondo, meno vento.
-  const score = (pw?.score ?? 0) + Math.min(base, 40) / 8 - (wind != null && wind >= ADVICE.windStrong ? 4 : 0);
+  const score = (pw?.score ?? 0) + Math.min(sb ? sb.cm : base, 40) / 8 - (wind != null && wind >= ADVICE.windStrong ? 4 : 0);
   return { id: entry.id, name: entry.name, elev, verdict, score, reasons: reasons.slice(0, 4), bulletinMax: w.bulletinMax ?? null };
 }
 
