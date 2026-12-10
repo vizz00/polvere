@@ -15,10 +15,17 @@ export function distKm(a, b) {
 export async function loadStations() {
   const url = STATIONS_URL || SAMPLE_URL;
   if (!url) throw new Error('stazioni: indirizzo mancante');
-  const r = await fetch(url, { cache: 'no-store' });
+  // Seconda richiesta ("?p=2"): altre stazioni SLF (il Worker gratuito ne legge al massimo ~50 per volta). Se fallisce si va avanti.
+  const [r, r2] = await Promise.all([
+    fetch(url, { cache: 'no-store' }),
+    fetch(`${url}${url.includes('?') ? '&' : '?'}p=2`, { cache: 'no-store' }).catch(() => null),
+  ]);
   if (!r.ok) throw new Error(`stazioni ${r.status}`);
   const j = await r.json();
-  return { ...j, example: !STATIONS_URL };
+  const extra = r2 && r2.ok ? await r2.json().catch(() => null) : null;
+  const seen = new Set((j.stations || []).map((s) => s.id));
+  const more = (extra?.stations || []).filter((s) => !seen.has(s.id)); // un Worker non aggiornato risponde uguale: niente doppioni
+  return { ...j, stations: [...(j.stations || []), ...more], example: !STATIONS_URL };
 }
 
 // Stazioni vicine al posto: le più alte entro MAX_KM (max 3), più una con la neve al suolo se manca.
