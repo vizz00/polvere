@@ -332,7 +332,7 @@ function toggleAspect(placeId, aspect) {
 
 // ---------- consiglio: dove andare ----------
 
-const advCm = (v) => (v < 10 ? Math.round(v) : Math.round(v / 5) * 5);
+const advCm = (v) => Math.round(v);
 
 const ADVICE_GROUPS = [
   ['vai', 'Vai qui', 'adv-vai'],

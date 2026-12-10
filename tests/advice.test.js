@@ -31,14 +31,14 @@ test('attenzione (▲): al massimo con cautela', () => {
   assert.equal(j.verdict, 'cautela');
   assert.ok(j.reasons.some((r) => r.includes('3')));
 });
-test('senza neve fresca e senza fondo: cautela', () => {
+test('senza neve fresca e senza stazione: cautela', () => {
   const j = judgeDay(entry('A', [0, 0, 0], [win('aperta')], [day('p', 0)]), 0);
   assert.equal(j.verdict, 'cautela');
-  assert.ok(j.reasons.some((r) => r.includes('fondo scarso')));
+  assert.ok(j.reasons.some((r) => r.includes('fondo non misurato')));
 });
-test('fondo buono senza neve nuova: vai', () => {
-  const j = judgeDay(entry('A', [0, 0, 0], [win('aperta')], [day('p', 20), day('q', 20)]), 0);
-  assert.equal(j.verdict, 'vai');
+test('stazione con buon fondo, senza neve nuova: vai', () => {
+  const e = { ...entry('A', [0, 0, 0], [win('aperta')], [day('p', 0)]), stationBase: { cm: 60, name: 'S', alt: 2500 } };
+  assert.equal(judgeDay(e, 0).verdict, 'vai');
 });
 test('perturbazione: giorno più nevoso e posto più colpito', () => {
   const w = [win('aperta'), win('aperta'), win('aperta')];
@@ -131,7 +131,7 @@ test('retrospettiva: neve e vento di due giorni prima, ieri e oggi', () => {
   const w = [win('aperta'), win('aperta'), win('aperta')];
   const e = entry('A', [20, 0, 0], w, [day('p0', 3), day('p1', 5)]);
   const j = judgeDay(e, 0);
-  assert.match(j.facts.snow, /^3 · 5 → 20 cm/);
-  assert.match(j.facts.wind, /^10 · 10 → 10 km\/h/);
+  assert.match(j.facts.snow, /^28 cm in 3 giorni \(3 \+ 5 \+ 20\)/);
+  assert.match(j.facts.wind, /^fino a 10 km\/h \(10 · 10 → 10\)/);
   assert.equal(j.facts.bulletin, 'non ancora uscito');
 });

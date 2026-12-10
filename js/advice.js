@@ -85,9 +85,7 @@ export function judgeDay(entry, i, home = null) {
     const q = pw?.label ? pw.label.toLowerCase() : '';
     const soft = pw?.ratio >= 12 ? ', leggera' : '';
     reasons.push(snow >= ADVICE.dayMin ? `+${cm(snow)} cm${q && q !== 'niente polvere' ? `, polvere ${q}${soft}` : ''}` : `polvere ${q}`);
-  } else if (!sb && base >= ADVICE.baseOk) reasons.push(`fondo buono (${cm(base)} cm in 7 giorni)`);
-  else if (!sb && base < ADVICE.baseLow) reasons.push('fondo scarso, poca neve da giorni');
-  else if (!sb) reasons.push('neve da giorni, niente di nuovo');
+  } else if (!sb) reasons.push('niente neve nuova, fondo non misurato');
   if (sb) reasons.push(`fondo ${Math.round(sb.cm)} cm (${sb.name}, ${Math.round(sb.alt)} m)`);
 
   // Vento e temperatura.
@@ -104,27 +102,28 @@ export function judgeDay(entry, i, home = null) {
   const at = past.length + i;
   const span = [at - 2, at - 1, at].map((k) => all[k]);
   const series = (get, round) => span.map((x) => (x == null || get(x) == null ? '–' : round(get(x))));
-  const snows = series(snowOf, (v) => String(cm(v)));
+  const snows = series(snowOf, (v) => String(Math.round(v)));
   const winds = series((x) => x.wind?.speed, (v) => String(Math.round(v)));
   // Riassunto per la scheda chiusa: neve dei 3 giorni, se ha fatto tanto vento (il peggiore dei 3), bollettino.
-  const snow3 = sum(span.map((x) => (x ? snowOf(x) : 0)));
+  const snow3 = sum(span.map((x) => (x ? Math.round(snowOf(x)) : 0)));
   const windTop = Math.max(0, ...span.map((x) => x?.wind?.speed ?? 0));
   const windSum = windTop >= ADVICE.windNo ? 'vento molto forte' : windTop >= ADVICE.windStrong ? 'vento forte' : windTop >= 20 ? 'vento moderato' : 'poco vento';
   const bulSum = w.bulletinMax != null ? `grado ${w.bulletinMax}` : 'senza bollettino';
   const fmt = (a) => `${a[0]} · ${a[1]} → ${a[2]}`;
+  const plus = (a) => `${a[0]} + ${a[1]} + ${a[2]}`;
   const windWord = wind == null ? '' : wind >= ADVICE.windNo ? 'molto forte' : wind >= ADVICE.windStrong ? 'forte' : wind >= 20 ? 'moderato' : 'debole';
   const q = pw?.label && pw.score >= 4 ? `polvere ${pw.label.toLowerCase()}${pw.ratio >= 12 ? ', leggera' : ''}` : '';
   const facts = {
-    snow: `${fmt(snows)} cm${q ? ` · ${q}` : ''}`,
-    wind: `${fmt(winds)} km/h${windWord ? ` · ${windWord}` : ''}`,
-    base: sb ? `${Math.round(sb.cm)} cm · ${sb.name}, ${Math.round(sb.alt)} m` : `nessuna stazione vicina · ${cm(base)} cm di neve in 7 giorni`,
+    snow: `${snow3} cm in 3 giorni (${plus(snows)})${q ? ` · ${q}` : ''}`,
+    wind: `fino a ${Math.round(windTop)} km/h (${fmt(winds)})${windWord ? ` · oggi ${windWord}` : ''}`,
+    base: sb ? `${Math.round(sb.cm)} cm misurati (${sb.name}, ${Math.round(sb.alt)} m)` : 'non misurato: nessuna stazione vicina',
     bulletin: w.bulletinMax != null ? `grado ${w.bulletinMax}${w.bulletinMax >= 4 ? ' (forte)' : w.bulletinMax === 3 ? ' (marcato)' : ''}` : 'non ancora uscito',
   };
 
   let verdict;
   if (w.status === 'chiusa') verdict = 'no';
   else if (w.status === 'avvisi' || w.status === 'meteo') verdict = 'cautela';
-  else verdict = pw?.score >= 4 || (sb ? sb.cm >= ADVICE.stationOk : base >= ADVICE.baseOk) ? 'vai' : 'cautela';
+  else verdict = pw?.score >= 4 || (sb && sb.cm >= ADVICE.stationOk) ? 'vai' : 'cautela';
   // Senza bollettino mai "vai qui": al massimo con cautela (il bollettino ha l'ultima parola).
   if (verdict === 'vai' && w.noBulletin) verdict = 'cautela';
   // Vento troppo forte: meglio di no, anche con tanta neve.
@@ -148,7 +147,7 @@ export function judgeDay(entry, i, home = null) {
   // Punteggio per ordinare dentro lo stesso gruppo: neve nuova, fondo, meno vento.
   // Casa dell'utente (facoltativa): piccolo vantaggio ai posti raggiungibili in circa 2 ore.
   const near = !!home && entry.lat != null && km(home, entry) <= ADVICE.homeKm;
-  const score = (pw?.score ?? 0) + Math.min(sb ? sb.cm : base, 40) / 8 - (wind != null && wind >= ADVICE.windStrong ? 4 : 0) + (near ? ADVICE.homeBonus : 0) - (w.bulletinMax >= 3 ? ADVICE.gradeMalus : 0);
+  const score = (pw?.score ?? 0) + Math.min(sb ? sb.cm : 0, 40) / 8 - (wind != null && wind >= ADVICE.windStrong ? 4 : 0) + (near ? ADVICE.homeBonus : 0) - (w.bulletinMax >= 3 ? ADVICE.gradeMalus : 0);
   return { id: entry.id, name: entry.name, elev, verdict, score, near, reasons: reasons.slice(0, 4), flags: flags.slice(0, 3), facts, summary: { snow3, windWord: windSum, windStrong: windTop >= ADVICE.windStrong, bulletin: bulSum }, bulletinMax: w.bulletinMax ?? null };
 }
 
