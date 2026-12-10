@@ -69,3 +69,22 @@ test('posti del consiglio: i pallini già presenti non si ripetono', () => {
   assert.deepEqual(l.map((p) => p.id), ['cervinia', 'pin-cheneil']);
   assert.ok(l[1].preset);
 });
+
+import { stationBase } from '../js/advice.js';
+const NOW = new Date(2026, 11, 9, 18, 0).getTime();
+const stz = (n, alt, snow, lat = 45.93, lon = 7.63, ts = '2026-12-09 17:50:00') => ({ n, alt, snow, lat, lon, ts });
+
+test('fondo stazione: quota più vicina, ignora 0, lontane e ferme', () => {
+  const list = [stz('alta', 3400, 15), stz('zero', 2800, 0), stz('lontana', 2800, 80, 45.2, 7.0), stz('ferma', 2800, 70, 45.93, 7.63, '2026-12-01 10:00:00'), stz('media', 2600, 40)];
+  const b = stationBase({ lat: 45.93, lon: 7.63 }, list, 2800, NOW);
+  assert.equal(b.name, 'media');
+  assert.equal(stationBase({ lat: 45.93, lon: 7.63 }, [stz('z', 2800, 0)], 2800, NOW), null);
+});
+test('poco fondo: no; fondo medio: al massimo cautela; nevicata forte rialza', () => {
+  const w = [win('aperta'), win('aperta'), win('aperta')];
+  const e = (cmSnow, snow) => ({ ...entry('A', [snow, 0, 0], w, [day('p', 0)]), stationBase: { cm: cmSnow, name: 'S', alt: 2500 } });
+  assert.equal(judgeDay(e(10, 0), 0).verdict, 'no');
+  assert.equal(judgeDay(e(35, 6), 0).verdict, 'cautela');
+  assert.equal(judgeDay(e(80, 6), 0).verdict, 'vai');
+  assert.equal(judgeDay(e(10, 30), 0).verdict, 'cautela'); // nevicata forte alza di un gradino
+});

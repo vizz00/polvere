@@ -13,7 +13,7 @@ import { loadAvalanche, romeDate } from './avalanche.js';
 import { avalPlaceBlock, avalPage } from './avalanche-view.js';
 import { evaluateWindows, statusLabel, SECTORS, RULES } from './window.js';
 import { renderSeason } from './season-view.js';
-import { buildAdvice, dayLabel, advicePlaces } from './advice.js';
+import { buildAdvice, dayLabel, advicePlaces, stationBase } from './advice.js';
 import { PRESETS } from './presets.js';
 import { slug } from './geo.js';
 import { savePlace } from './myplaces.js';
@@ -353,11 +353,12 @@ async function ensureAdvice(force = false) {
   state.advice = { ...(a || {}), key, loading: true, error: null };
   render();
   try {
-    const [data, aval] = await Promise.all([
+    const [data, aval, st] = await Promise.all([
       loadAdviceForecast(places, { force }),
       loadAvalanche(places, { force, store: 'mm.avalanche-advice.v1' }).catch(() => null),
+      loadStations().catch(() => null), // senza stazioni resta la stima dalla neve recente
     ]);
-    state.advice = { key, loading: false, error: null, data, aval, places, at: Date.now() };
+    state.advice = { key, loading: false, error: null, data, aval, stations: st?.stations || null, places, at: Date.now() };
   } catch (err) {
     console.error(err);
     state.advice = { ...(state.advice || {}), key, loading: false, error: 'Non riesco a scaricare le previsioni.' };
@@ -374,7 +375,7 @@ function adviceEntries(a) {
       if (!summary) return null;
       const entry = aval?.byPlace?.[p.id];
       const bulletinFor = (date) => (!entry ? null : date === aval.today ? entry.today : date === aval.tomorrow ? entry.tomorrow : null);
-      return { id: p.id, name: p.name, elev: p.elevations[band], preset: !!p.preset, summary, windows: evaluateWindows(summary, p.elevations[band], { bulletinFor }) };
+      return { id: p.id, name: p.name, elev: p.elevations[band], preset: !!p.preset, summary, stationBase: stationBase(p, a.stations, p.elevations[band]), windows: evaluateWindows(summary, p.elevations[band], { bulletinFor }) };
     })
     .filter(Boolean);
 }

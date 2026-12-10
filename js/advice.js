@@ -4,6 +4,7 @@
 // Il bollettino valanghe ha l'ultima parola: un posto in pericolo (✕, grado 4-5) non viene mai consigliato;
 // con attenzione (▲, es. grado 3) al massimo "con cautela". Il testo non dice mai "sicuro".
 import { powderDays } from './powder.js';
+import { distKm, minutesAgo } from './stations.js';
 
 export const ADVICE = {
   days: 3,
@@ -11,7 +12,11 @@ export const ADVICE = {
   dayMin: 3, // cm in un giorno per dirlo giorno di neve
   baseDays: 7, // giorni passati considerati per il fondo
   baseOk: 30, // cm negli ultimi 7 giorni: fondo buono
-  baseLow: 10, // sotto questo: fondo scarso
+  baseLow: 10, // sotto questo: fondo scarso (stima dalla neve recente)
+  stationNo: 20, // cm al suolo misurati: sotto, meglio di no
+  stationOk: 50, // cm al suolo misurati: sotto, al massimo con cautela
+  stationKm: 9, // stazione più lontana di così: altro versante
+  freshLifts: 10, // polvere (cm) che alza di un gradino un fondo scarso
   windStrong: 40, // km/h alla quota del posto
   uncertain: 2.5, // massimo/mediana dei modelli oltre cui diciamo che non sono d'accordo
 };
@@ -44,6 +49,7 @@ export function judgeDay(entry, i) {
   const past = summary.past || [];
   const pw = powderDays([...past, ...summary.days], elev, past.length)[i];
   const base = recentBase(past);
+  const sb = entry.stationBase || null; // { cm, name, alt }: neve misurata al suolo
   const snow = snowOf(d);
   const wind = d.wind?.speed ?? null;
   const reasons = [];
@@ -68,9 +74,10 @@ export function judgeDay(entry, i) {
     const q = pw?.label ? pw.label.toLowerCase() : '';
     const soft = pw?.ratio >= 12 ? ', leggera' : '';
     reasons.push(snow >= ADVICE.dayMin ? `+${cm(snow)} cm${q && q !== 'niente polvere' ? `, polvere ${q}${soft}` : ''}` : `polvere ${q}`);
-  } else if (base >= ADVICE.baseOk) reasons.push(`fondo buono (${cm(base)} cm in 7 giorni)`);
-  else if (base < ADVICE.baseLow) reasons.push('fondo scarso, poca neve da giorni');
-  else reasons.push('neve da giorni, niente di nuovo');
+  } else if (!sb && base >= ADVICE.baseOk) reasons.push(`fondo buono (${cm(base)} cm in 7 giorni)`);
+  else if (!sb && base < ADVICE.baseLow) reasons.push('fondo scarso, poca neve da giorni');
+  else if (!sb) reasons.push('neve da giorni, niente di nuovo');
+  if (sb) reasons.push(`fondo ${Math.round(sb.cm)} cm (${sb.name}, ${Math.round(sb.alt)} m)`);
 
   // Vento e temperatura.
   if (wind != null && wind >= ADVICE.windStrong) reasons.push(`vento forte in quota (${Math.round(wind)} km/h)`);
@@ -83,7 +90,15 @@ export function judgeDay(entry, i) {
   let verdict;
   if (w.status === 'chiusa') verdict = 'no';
   else if (w.status === 'avvisi' || w.status === 'meteo') verdict = 'cautela';
-  else verdict = pw?.score >= 4 || base >= ADVICE.baseOk ? 'vai' : 'cautela';
+  else verdict = pw?.score >= 4 || (sb ? sb.cm >= ADVICE.stationOk : base >= ADVICE.baseOk) ? 'vai' : 'cautela';
+  // Fondo misurato dalla stazione: poco fondo abbassa il giudizio, una grossa nevicata lo rialza di un gradino.
+  if (sb && verdict !== 'no') {
+    const lift = (pw?.score ?? 0) >= ADVICE.freshLifts ? 1 : 0;
+    const level = sb.cm < ADVICE.stationNo ? 0 : sb.cm < ADVICE.stationOk ? 1 : 2; // 0 no, 1 cautela, 2 libero
+    const cap = Math.min(2, level + lift);
+    if (cap === 0) verdict = 'no';
+    else if (cap === 1 && verdict === 'vai') verdict = 'cautela';
+  }
 
   // Punteggio per ordinare dentro lo stesso gruppo: neve nuova, fondo, meno vento.
   const score = (pw?.score ?? 0) + Math.min(base, 40) / 8 - (wind != null && wind >= ADVICE.windStrong ? 4 : 0);
@@ -172,4 +187,20 @@ export function advicePlaces(places, presets, slug) {
       preset: pr,
     }));
   return [...mine, ...extra];
+}
+
+/**
+ * Fondo misurato: la stazione con neve al suolo entro 9 km, tra quelle con la quota più vicina al posto.
+ * Le letture a 0 si ignorano (spesso sensori in cresta spazzati dal vento), le stazioni ferme da più di 6 ore pure.
+ */
+export function stationBase(place, stations, elev, now = Date.now()) {
+  const ok = (stations || [])
+    .filter((st) => st.snow != null && st.snow > 0 && distKm(place, st) <= ADVICE.stationKm)
+    .filter((st) => {
+      const m = minutesAgo(st.ts, now);
+      return m != null && m <= 360;
+    })
+    .sort((a, b) => Math.abs(a.alt - elev) - Math.abs(b.alt - elev));
+  const st = ok[0];
+  return st ? { cm: st.snow, name: st.n || st.name || 'stazione', alt: st.alt } : null;
 }
