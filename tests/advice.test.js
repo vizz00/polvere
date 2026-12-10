@@ -83,8 +83,26 @@ test('fondo stazione: quota più vicina, ignora 0, lontane e ferme', () => {
 test('poco fondo: no; fondo medio: al massimo cautela; nevicata forte rialza', () => {
   const w = [win('aperta'), win('aperta'), win('aperta')];
   const e = (cmSnow, snow) => ({ ...entry('A', [snow, 0, 0], w, [day('p', 0)]), stationBase: { cm: cmSnow, name: 'S', alt: 2500 } });
-  assert.equal(judgeDay(e(10, 0), 0).verdict, 'no');
-  assert.equal(judgeDay(e(35, 6), 0).verdict, 'cautela');
+  assert.equal(judgeDay(e(5, 0), 0).verdict, 'no');
+  assert.equal(judgeDay(e(15, 6), 0).verdict, 'cautela');
   assert.equal(judgeDay(e(80, 6), 0).verdict, 'vai');
-  assert.equal(judgeDay(e(10, 30), 0).verdict, 'cautela'); // nevicata forte alza di un gradino
+  assert.equal(judgeDay(e(5, 30), 0).verdict, 'cautela'); // nevicata forte alza di un gradino
+});
+
+test('vento molto forte: meglio di no anche con tanta neve', () => {
+  const w = [win('aperta'), win('aperta'), win('aperta')];
+  const e = entry('A', [30, 0, 0], w);
+  e.summary.days[0] = day('d0', 30, { windMax: 70 });
+  const j = judgeDay(e, 0);
+  assert.equal(j.verdict, 'no');
+  assert.match(j.reasons[0], /vento molto forte/);
+});
+test('stazione molto più in basso: poco fondo non boccia il posto', () => {
+  const w = [win('aperta'), win('aperta'), win('aperta')];
+  const e = { ...entry('A', [0, 0, 0], w, [day('p', 0)]), elev: 2800, stationBase: { cm: 8, name: 'Bassa', alt: 1900 } };
+  assert.equal(judgeDay(e, 0).verdict, 'cautela');
+  const e2 = { ...e, stationBase: { cm: 8, name: 'Alta', alt: 2700 } };
+  assert.equal(judgeDay(e2, 0).verdict, 'no');
+  const e3 = { ...e, stationBase: { cm: 22, name: 'Partenza', alt: 2000 } };
+  assert.equal(judgeDay(e3, 0).verdict, 'cautela'); // senza neve nuova: cautela, mai "no"
 });

@@ -13,8 +13,11 @@ export const ADVICE = {
   baseDays: 7, // giorni passati considerati per il fondo
   baseOk: 30, // cm negli ultimi 7 giorni: fondo buono
   baseLow: 10, // sotto questo: fondo scarso (stima dalla neve recente)
-  stationNo: 20, // cm al suolo misurati: sotto, meglio di no
-  stationOk: 50, // cm al suolo misurati: sotto, al massimo con cautela
+  stationNo: 10, // cm al suolo misurati: sotto, meglio di no (a quota degli impianti o di partenza ne bastano 20-25)
+  stationOk: 25, // cm al suolo misurati: sotto, al massimo con cautela
+  stationBelow: 300, // m: stazione più bassa del posto di così: il fondo in alto è più grosso, mai "no" per il fondo
+  windNo: 60, // km/h alla quota del posto: oltre, meglio di no (impianti chiusi, creste impraticabili)
+  gustNo: 90, // km/h di raffica
   stationKm: 9, // stazione più lontana di così: altro versante
   freshLifts: 10, // polvere (cm) che alza di un gradino un fondo scarso
   windStrong: 40, // km/h alla quota del posto
@@ -91,10 +94,18 @@ export function judgeDay(entry, i) {
   if (w.status === 'chiusa') verdict = 'no';
   else if (w.status === 'avvisi' || w.status === 'meteo') verdict = 'cautela';
   else verdict = pw?.score >= 4 || (sb ? sb.cm >= ADVICE.stationOk : base >= ADVICE.baseOk) ? 'vai' : 'cautela';
+  // Vento troppo forte: meglio di no, anche con tanta neve.
+  const gust = d.gustMax ?? null;
+  if ((wind != null && wind >= ADVICE.windNo) || (gust != null && gust >= ADVICE.gustNo)) {
+    verdict = 'no';
+    reasons.unshift(wind != null && wind >= ADVICE.windNo ? `vento molto forte (${Math.round(wind)} km/h)` : `raffiche fortissime (${Math.round(gust)} km/h)`);
+  }
   // Fondo misurato dalla stazione: poco fondo abbassa il giudizio, una grossa nevicata lo rialza di un gradino.
   if (sb && verdict !== 'no') {
     const lift = (pw?.score ?? 0) >= ADVICE.freshLifts ? 1 : 0;
-    const level = sb.cm < ADVICE.stationNo ? 0 : sb.cm < ADVICE.stationOk ? 1 : 2; // 0 no, 1 cautela, 2 libero
+    // Una stazione molto più in basso del posto misura meno del vero fondo in alto: al peggio cautela.
+    const below = sb.alt < elev - ADVICE.stationBelow;
+    const level = sb.cm < ADVICE.stationNo ? (below ? 1 : 0) : sb.cm < ADVICE.stationOk ? 1 : 2; // 0 no, 1 cautela, 2 libero
     const cap = Math.min(2, level + lift);
     if (cap === 0) verdict = 'no';
     else if (cap === 1 && verdict === 'vai') verdict = 'cautela';
