@@ -23,8 +23,8 @@ export const ADVICE = {
   freshLifts: 10, // polvere (cm) che alza di un gradino un fondo scarso
   windStrong: 40, // km/h alla quota del posto
   driveMinPerKm: 1.2, // minuti di guida per km in linea d'aria (strade di montagna): Legnano-Engelberg 141 km = ~2h50 (reale 2h44), Legnano-Cervinia 106 km = ~2h07
-  driveNearMin: 120, // fino a 2 ore: "vicino"
-  homeBonus: 3, // punti in più per chi è vicinissimo a casa (entro 2 ore)
+  driveNearMin: 105, // fino a 1h45: "vicino"
+  homeBonus: 3, // punti in più per chi è vicinissimo a casa (entro 1h45)
   gradeMalus: 3, // punti in meno con bollettino grado 3
   uncertain: 2.5, // massimo/mediana dei modelli oltre cui diciamo che non sono d'accordo
   // Fondo vecchio (idea Meteo Morris): conta la neve che c'era già sotto la fresca.

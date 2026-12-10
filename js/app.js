@@ -453,7 +453,7 @@ function renderAdvice() {
         : `<a class="adv-open" href="#/posto/${esc(x.id)}?giorno=${day.date}">Apri il posto ›</a>`;
       const k = `adv|item|${day.date}|${x.id}`;
       return `<li><details class="adv-item" data-open-key="${k}" ${openDays.has(k) ? 'open' : ''}>
-        <summary><span class="adv-name">${esc(x.name)}${x.near ? ' <span class="adv-near" title="Circa 2 ore di macchina o meno da casa">vicino</span>' : ''}</span>
+        <summary><span class="adv-name">${esc(x.name)}${x.near ? ' <span class="adv-near" title="Meno di 1h45 di macchina da casa">vicino</span>' : ''}</span>
           <span class="adv-sum">${advCm(sm.snow3)} cm in 3 giorni · <span class="${sm.windStrong ? 'hot' : ''}">${esc(sm.windWord)}</span> · ${esc(sm.bulletin)}</span>
           <svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></summary>
         <div class="adv-body"><span class="adv-facts">${rows}</span>${flags}${open}</div>
