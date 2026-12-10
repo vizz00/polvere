@@ -13,6 +13,7 @@ import { loadAvalanche, romeDate } from './avalanche.js';
 import { avalPlaceBlock, avalPage } from './avalanche-view.js';
 import { evaluateWindows, statusLabel, SECTORS, RULES } from './window.js';
 import { renderSeason } from './season-view.js';
+import { buildAdvice, dayLabel } from './advice.js';
 import { loadStations, nearStations, minutesAgo } from './stations.js';
 import { exportLink, readCode, mergeImport, transferPage } from './transfer.js';
 
@@ -324,6 +325,58 @@ function toggleAspect(placeId, aspect) {
   const cur = placeAspects(placeId);
   const next = cur.includes(aspect) ? cur.filter((a) => a !== aspect) : [...cur, aspect];
   setPrefs({ aspects: { ...(state.prefs.aspects || {}), [placeId]: SECTORS.filter((a) => next.includes(a)) } });
+}
+
+// ---------- consiglio: dove andare ----------
+
+const ADVICE_GROUPS = [
+  ['vai', 'Vai qui', 'adv-vai'],
+  ['cautela', 'Con cautela', 'adv-cautela'],
+  ['no', 'Meglio di no', 'adv-no'],
+];
+
+function renderAdvice() {
+  const places = myPlaces();
+  const entries = places
+    .map((p) => {
+      const band = overviewBand(p);
+      const summary = summaryOf(p, band);
+      return summary ? { id: p.id, name: p.name, elev: p.elevations[band], summary, windows: windowsFor(p, band) } : null;
+    })
+    .filter(Boolean);
+  const advice = state.forecast ? buildAdvice(entries) : null;
+  let body;
+  if (!places.length) {
+    body = `<div class="empty"><p class="empty-title">Nessun posto, per ora</p><p>Aggiungi i posti dove vai a sciare: qui ti dico quali sono buoni nei prossimi giorni.</p><a class="btn" href="#/aggiungi">Cerca un posto</a></div>`;
+  } else if (state.error && !state.forecast) {
+    body = `<div class="notice error"><p>${esc(state.error)}</p><button type="button" class="btn" data-retry>Riprova</button></div>`;
+  } else if (!advice) {
+    body = `<p class="loading">Scarico le previsioni dei modelli…</p>`;
+  } else {
+    const sel = Math.min(state.adviceDay ?? 0, advice.days.length - 1);
+    const day = advice.days[sel];
+    const storm = advice.storm
+      ? `<section class="adv-storm"><h2>${esc(advice.storm.headline)}</h2>${advice.storm.lines.map((l) => `<p>${esc(l)}</p>`).join('')}</section>`
+      : '';
+    const tabs = advice.days
+      .map((d, i) => `<button type="button" role="tab" class="adv-day" data-advice-day="${i}" aria-selected="${i === sel}">${esc(dayLabel(d.date, i))}</button>`)
+      .join('');
+    const group = ([key, title, cls]) => {
+      const list = day[key];
+      if (!list.length) return '';
+      return `<section class="adv-group ${cls}"><h3>${title}</h3><ul>${list
+        .map((x) => `<li><a href="#/posto/${x.id}?giorno=${day.date}"><span class="adv-name">${esc(x.name)}</span><span class="adv-why">${x.reasons.map(esc).join(' · ')}</span></a></li>`)
+        .join('')}</ul></section>`;
+    };
+    const none = !day.vai.length && !day.cautela.length
+      ? `<p class="adv-none">${day.no.length ? 'Per questo giorno nessun posto è consigliabile.' : 'Nessun dato per questo giorno.'}</p>`
+      : '';
+    body = `${storm}
+      <div class="adv-days" role="tablist" aria-label="Giorno">${tabs}</div>
+      ${ADVICE_GROUPS.map(group).join('')}${none}
+      <p class="adv-note">Un consiglio sulla neve e sul meteo, non un via libera: leggi sempre il bollettino valanghe e valuta sul posto. Posti dell'elenco, a quota di metà.</p>`;
+  }
+  app.innerHTML = `<h1 class="page-title">Dove andare</h1>${body}`;
 }
 
 // ---------- caricamento dati ----------
@@ -1140,6 +1193,8 @@ function renderRoute() {
       return renderAvalanche(r.params);
     case 'trasferisci':
       return renderTransfer(r.params);
+    case 'consiglio':
+      return renderAdvice();
     case 'stagione':
       return renderSeason(app, r.params, { places: myPlaces(), prefs: state.prefs, rerender: render });
     default:
@@ -1208,6 +1263,11 @@ app.addEventListener('click', (e) => {
   if (fav) return toggleFav(fav.dataset.fav);
   const asp = e.target.closest('[data-aspect]');
   if (asp) return toggleAspect(asp.dataset.placeAspect, asp.dataset.aspect);
+  const advDay = e.target.closest('[data-advice-day]');
+  if (advDay) {
+    state.adviceDay = Number(advDay.dataset.adviceDay);
+    return render();
+  }
   if (e.target.closest('[data-retry]')) return refresh(true);
   if (e.target.closest('[data-retry-detail]')) {
     const p = placeById(route().id);
@@ -1232,7 +1292,7 @@ app.addEventListener('change', (e) => {
 });
 
 // Da quale scheda si è arrivati al posto, per il link "indietro".
-const BACK_LABEL = { panoramica: 'Località', valanghe: 'Valanghe', radar: 'Radar', stagione: 'Stagione' };
+const BACK_LABEL = { panoramica: 'Località', valanghe: 'Valanghe', radar: 'Radar', stagione: 'Stagione', consiglio: 'Dove andare' };
 let prevHash = location.hash;
 window.addEventListener('hashchange', () => {
   state.menu = false;

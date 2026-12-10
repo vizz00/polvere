@@ -1,0 +1,148 @@
+// "Consiglio": la perturbazione in poche righe e, per ognuno dei prossimi 3 giorni,
+// dove andare e dove no tra i posti dell'elenco. Solo regole fisse (nessuna rete, nessun costo).
+//
+// Il bollettino valanghe ha l'ultima parola: un posto in pericolo (✕, grado 4-5) non viene mai consigliato;
+// con attenzione (▲, es. grado 3) al massimo "con cautela". Il testo non dice mai "sicuro".
+import { powderDays } from './powder.js';
+
+export const ADVICE = {
+  days: 3,
+  stormMin: 5, // cm di neve in 3 giorni, mediana dei modelli: sotto non c'è "una perturbazione"
+  dayMin: 3, // cm in un giorno per dirlo giorno di neve
+  baseDays: 7, // giorni passati considerati per il fondo
+  baseOk: 30, // cm negli ultimi 7 giorni: fondo buono
+  baseLow: 10, // sotto questo: fondo scarso
+  windStrong: 40, // km/h alla quota del posto
+  uncertain: 2.5, // massimo/mediana dei modelli oltre cui diciamo che non sono d'accordo
+};
+
+const median = (xs) => {
+  const v = xs.filter((x) => x != null).sort((a, b) => a - b);
+  if (!v.length) return null;
+  const m = Math.floor(v.length / 2);
+  return v.length % 2 ? v[m] : (v[m - 1] + v[m]) / 2;
+};
+const sum = (xs) => xs.reduce((a, b) => a + (b || 0), 0);
+const cm = (x) => (x < 10 ? Math.round(x) : Math.round(x / 5) * 5);
+const WEEKDAY = ['domenica', 'lunedì', 'martedì', 'mercoledì', 'giovedì', 'venerdì', 'sabato'];
+export const weekdayName = (iso) => WEEKDAY[new Date(`${iso}T12:00:00Z`).getUTCDay()];
+export const dayLabel = (iso, i) => (i === 0 ? 'oggi' : i === 1 ? 'domani' : i === 2 ? 'dopodomani' : weekdayName(iso));
+
+const snowOf = (day) => day?.snow?.median ?? 0;
+
+/** Neve caduta negli ultimi giorni passati (cm, mediana dei modelli): tutto quello che sappiamo del fondo. */
+export function recentBase(past) {
+  return sum((past || []).slice(-ADVICE.baseDays).map(snowOf));
+}
+
+/** Il giudizio di un posto per un giorno: { verdict: 'vai' | 'cautela' | 'no', score, reasons[] }. */
+export function judgeDay(entry, i) {
+  const { summary, windows, elev } = entry;
+  const d = summary.days[i];
+  const w = windows?.[i];
+  if (!d || !w || w.status === 'nd') return null;
+  const past = summary.past || [];
+  const pw = powderDays([...past, ...summary.days], elev, past.length)[i];
+  const base = recentBase(past);
+  const snow = snowOf(d);
+  const wind = d.wind?.speed ?? null;
+  const reasons = [];
+
+  // Pericolo: bollettino e segnali (js/window.js).
+  const critical = w.signals.find((s) => s.id === 'critical' && s.level !== 'info');
+  if (w.status === 'chiusa') {
+    if (w.bulletinMax >= 4) reasons.push(`pericolo valanghe ${w.bulletinMax} (forte)`);
+    else if (w.signals.some((s) => s.id === 'rain')) reasons.push('pioggia sulla neve');
+    else if (critical) reasons.push('troppa neve fresca insieme');
+    else if (w.signals.some((s) => s.id === 'noRefreeze')) reasons.push('notte sopra 0 °C, neve molle');
+    else reasons.push('segnali di pericolo');
+  } else {
+    if (w.bulletinMax >= 3) reasons.push(`pericolo valanghe ${w.bulletinMax} (marcato)`);
+    if (critical) reasons.push('molta neve fresca: attenzione');
+    if (w.signals.some((s) => s.id === 'windSlab' && s.level === 'avviso')) reasons.push('accumuli di neve ventata');
+    if (w.signals.some((s) => s.id === 'firstSun')) reasons.push('primo sole dopo la nevicata');
+  }
+
+  // Neve.
+  if (pw?.score >= 4 || snow >= ADVICE.dayMin) {
+    const q = pw?.label ? pw.label.toLowerCase() : '';
+    const soft = pw?.ratio >= 12 ? ', leggera' : '';
+    reasons.push(snow >= ADVICE.dayMin ? `+${cm(snow)} cm${q && q !== 'niente polvere' ? `, polvere ${q}${soft}` : ''}` : `polvere ${q}`);
+  } else if (base >= ADVICE.baseOk) reasons.push(`fondo buono (${cm(base)} cm in 7 giorni)`);
+  else if (base < ADVICE.baseLow) reasons.push('fondo scarso, poca neve da giorni');
+  else reasons.push('neve da giorni, niente di nuovo');
+
+  // Vento e temperatura.
+  if (wind != null && wind >= ADVICE.windStrong) reasons.push(`vento forte in quota (${Math.round(wind)} km/h)`);
+  else if (wind != null && wind < 20 && snow >= ADVICE.dayMin) reasons.push('vento debole');
+  if (d.freezingMax != null && d.freezingMax > elev + 200) reasons.push('zero termico sopra la quota');
+  else if (d.tMax != null && d.tMax > 1 && w.status !== 'chiusa') reasons.push('caldo, neve che si appesantisce');
+  else if (d.tMax != null && d.tMax < -8) reasons.push('molto freddo');
+  if (w.noBulletin && w.status !== 'chiusa') reasons.push('senza bollettino');
+
+  let verdict;
+  if (w.status === 'chiusa') verdict = 'no';
+  else if (w.status === 'avvisi' || w.status === 'meteo') verdict = 'cautela';
+  else verdict = pw?.score >= 4 || base >= ADVICE.baseOk ? 'vai' : 'cautela';
+
+  // Punteggio per ordinare dentro lo stesso gruppo: neve nuova, fondo, meno vento.
+  const score = (pw?.score ?? 0) + Math.min(base, 40) / 8 - (wind != null && wind >= ADVICE.windStrong ? 4 : 0);
+  return { id: entry.id, name: entry.name, elev, verdict, score, reasons: reasons.slice(0, 4), bulletinMax: w.bulletinMax ?? null };
+}
+
+/** La perturbazione in 2-4 frasi, dai posti dell'elenco (quota metà, mediana dei modelli). */
+export function stormSummary(entries) {
+  const withData = entries.filter((e) => e.summary?.days?.length);
+  if (!withData.length) return null;
+  const n = Math.min(5, Math.min(...withData.map((e) => e.summary.days.length)));
+  const dates = withData[0].summary.days.slice(0, n).map((d) => d.date);
+  const perDay = dates.map((_, i) => median(withData.map((e) => snowOf(e.summary.days[i]))));
+  const totals = withData.map((e) => ({ name: e.name, total: sum(e.summary.days.slice(0, ADVICE.days).map(snowOf)), e }));
+  const top = [...totals].sort((a, b) => b.total - a.total)[0];
+  const lines = [];
+
+  const snowyIdx = perDay.map((v, i) => (v >= ADVICE.dayMin ? i : -1)).filter((i) => i >= 0);
+  const near = snowyIdx.filter((i) => i < ADVICE.days);
+  let headline;
+  if (top.total < ADVICE.stormMin) {
+    headline = 'Nessuna nevicata importante nei prossimi giorni';
+    lines.push('Il tempo è stabile: la neve fresca è poca o assente, conta soprattutto quella che c\'è già.');
+  } else {
+    const from = near[0];
+    const to = near[near.length - 1];
+    const best = near.reduce((b, i) => (perDay[i] > perDay[b] ? i : b), near[0]);
+    headline = from === to ? `Neve ${dayLabel(dates[from], from)}` : `Neve da ${dayLabel(dates[from], from)} a ${dayLabel(dates[to], to)}`;
+    lines.push(`Il giorno più nevoso è ${dayLabel(dates[best], best)} (circa ${cm(perDay[best])} cm in mediana tra i posti). Nel posto più colpito, ${top.name}, circa ${cm(top.total)} cm in 3 giorni.`);
+    // Come cade: temperatura e vento del posto più colpito, nel giorno più nevoso.
+    const day = top.e.summary.days[best];
+    const bits = [];
+    const tm = median(Object.values(day.models).map((m) => (m.snow >= 1 ? m.tSnow : null)));
+    if (tm != null) bits.push(tm <= -6 ? 'neve fredda e leggera' : tm >= -2 ? 'neve pesante, poco fredda' : 'neve di qualità media');
+    if (day.wind?.speed != null) bits.push(day.wind.speed >= ADVICE.windStrong ? `vento forte in quota (${Math.round(day.wind.speed)} km/h): la neve verrà spostata` : day.wind.speed >= 20 ? 'vento moderato' : 'vento debole');
+    if (day.freezingMax != null && day.freezingMax > top.e.elev) bits.push(`zero termico a ${Math.round(day.freezingMax / 100) * 100} m, sopra la quota: pioggia o neve bagnata`);
+    if (bits.length) lines.push(`${bits[0][0].toUpperCase()}${bits[0].slice(1)}${bits.length > 1 ? `, ${bits.slice(1).join(', ')}` : ''}.`);
+    // I modelli sono d'accordo?
+    const d = top.e.summary.days[best];
+    if (d?.snow && d.snow.max > ADVICE.uncertain * Math.max(d.snow.median, 2) + 5) {
+      lines.push(`Attenzione: i modelli non sono d'accordo, da ${cm(d.snow.min)} a ${cm(d.snow.max)} cm. Da ricontrollare domani.`);
+    }
+  }
+  // Dopo i 3 giorni: segnale lontano, sempre detto come incerto.
+  const later = perDay.map((v, i) => (i >= ADVICE.days && v >= 8 ? i : -1)).find((i) => i >= 0);
+  if (later != null) lines.push(`Più avanti, ${dayLabel(dates[later], later)}, si vede un'altra nevicata (circa ${cm(perDay[later])} cm): per ora è un'ipotesi.`);
+  return { headline, lines };
+}
+
+/** Tutto il consiglio: perturbazione e, per ogni giorno, i posti in tre gruppi. */
+export function buildAdvice(entries) {
+  const usable = entries.filter((e) => e.summary?.days?.length && e.windows);
+  if (!usable.length) return null;
+  const days = [];
+  for (let i = 0; i < ADVICE.days; i++) {
+    const items = usable.map((e) => judgeDay(e, i)).filter(Boolean);
+    if (!items.length) continue;
+    const by = (v) => items.filter((x) => x.verdict === v).sort((a, b) => b.score - a.score);
+    days.push({ index: i, date: usable[0].summary.days[i].date, vai: by('vai'), cautela: by('cautela'), no: by('no') });
+  }
+  return { storm: stormSummary(usable), days };
+}
