@@ -26,6 +26,7 @@ test('nearStations: le 3 più alte vicine (ordinate dal basso), scarta lontane, 
     st('e', 2864, 45.91, 7.68, '2026-11-22 22:00:00'), // ferma
     st('f', 3300, 45.2, 7.0, '2026-12-09 17:50:00'), // lontana
     st('g', 1500, 45.93, 7.63, '2026-12-09 17:50:00'), // bassa
+    st('h', 2953, 45.9872, 7.7836, '2026-12-09 17:50:00'), // Gornergratsee: 12 km, altro versante
   ];
   assert.deepEqual(nearStations(cervinia, list, NOW).map((s) => s.id), ['d', 'c', 'b', 'a']);
 });
@@ -55,4 +56,29 @@ test('slfStazione: ultima misura, m/s -> km/h, ora UTC', () => {
 test('nearStations: senza ora di misura la stazione si scarta', () => {
   const l = [{ id: 'a', n: 'a', alt: 3000, lat: 45.934, lon: 7.7, ts: null }];
   assert.equal(nearStations(cervinia, l, NOW).length, 0);
+});
+
+import { smnStazione } from '../worker/stazioni.js';
+test('smnStazione: ultima riga CSV, m/s -> km/h, ora UTC, neve vuota = null', () => {
+  const csv = 'station_abbr;reference_timestamp;tre200s0;fkl010z1;fkl010z0;dkl010z0;htoauts0\r\nGOR;10.12.2026 07:40;-6.9;8.6;9;15;\r\nGOR;10.12.2026 07:50;-6.2;11;7.6;357;\r\n';
+  const r = smnStazione(['GOR', 'Gornergrat', 3129, 45.98, 7.78], csv);
+  assert.deepEqual([r.id, r.t, r.avg, r.gust, r.dir, r.snow, r.ts], ['smn-GOR', -6.2, 27.4, 39.6, 357, null, '2026-12-10T07:50:00Z']);
+  assert.equal(minutesAgo(r.ts, Date.parse('2026-12-10T08:00:00Z')), 10);
+  assert.equal(smnStazione(['X', 'x', 1, 1, 1], ''), null);
+});
+
+import { lombardiaStazioni } from '../worker/stazioni.js';
+test('lombardiaStazioni: media e raffica, m/s -> km/h, ora solare -> UTC', () => {
+  // Mezzoldo Passo S. Marco: temperatura 4050, vento 11817 (1 = media, 3 = massimo), direzione 4055
+  const righe = [
+    { idsensore: '11817', data: '2026-12-10T06:20:00.000', valore: '14.00', idoperatore: '3', stato: 'VA' },
+    { idsensore: '11817', data: '2026-12-10T06:20:00.000', valore: '3.60', idoperatore: '1', stato: 'VA' },
+    { idsensore: '4050', data: '2026-12-10T06:20:00.000', valore: '1.90', idoperatore: '1', stato: 'VA' },
+    { idsensore: '4055', data: '2026-12-10T06:10:00.000', valore: '270', idoperatore: '1', stato: 'VA' },
+    { idsensore: '4050', data: '2026-12-10T06:10:00.000', valore: '1.80', idoperatore: '1', stato: 'VA' },
+  ];
+  const r = lombardiaStazioni(righe).find((s) => s.id === 'lom-146');
+  assert.deepEqual([r.t, r.avg, r.gust, r.dir, r.snow], [1.9, 13, 50.4, 270, null]);
+  assert.equal(r.ts, '2026-12-10T05:20:00.000Z');
+  assert.equal(lombardiaStazioni([]).length, 0);
 });
