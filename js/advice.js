@@ -13,8 +13,8 @@ export const ADVICE = {
   baseDays: 7, // giorni passati considerati per il fondo
   baseOk: 30, // cm negli ultimi 7 giorni: fondo buono
   baseLow: 10, // sotto questo: fondo scarso (stima dalla neve recente)
-  stationNo: 10, // cm al suolo misurati: sotto, meglio di no (a quota degli impianti o di partenza ne bastano 20-25)
-  stationOk: 25, // cm al suolo misurati: sotto, al massimo con cautela
+  stationNo: 5, // cm al suolo misurati: sotto, meglio di no (quasi niente neve)
+  stationOk: 10, // cm al suolo misurati: sotto, al massimo con cautela (10 cm alla partenza di una gita vanno bene)
   stationBelow: 300, // m: stazione più bassa del posto di così: il fondo in alto è più grosso, mai "no" per il fondo
   windNo: 60, // km/h alla quota del posto: oltre, meglio di no (impianti chiusi, creste impraticabili)
   gustNo: 90, // km/h di raffica
