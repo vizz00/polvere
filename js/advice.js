@@ -24,9 +24,7 @@ export const ADVICE = {
   windStrong: 40, // km/h alla quota del posto
   driveMinPerKm: 1.2, // minuti di guida per km in linea d'aria (strade di montagna): Legnano-Engelberg 141 km = ~2h50 (reale 2h44), Legnano-Cervinia 106 km = ~2h07
   driveNearMin: 120, // fino a 2 ore: "vicino"
-  drivePenaltyFrom: 120, // da qui il vantaggio scende piano piano
-  homeBonus: 3, // punti in più per chi è vicinissimo a casa (da 2 ore in su: -15 punti per ogni ora in più; il giudizio non cambia, solo l'ordine)
-  homeMalus: 15,
+  homeBonus: 3, // punti in più per chi è vicinissimo a casa (entro 2 ore)
   gradeMalus: 3, // punti in meno con bollettino grado 3
   uncertain: 2.5, // massimo/mediana dei modelli oltre cui diciamo che non sono d'accordo
   // Fondo vecchio (idea Meteo Morris): conta la neve che c'era già sotto la fresca.
@@ -201,9 +199,11 @@ export function judgeDay(entry, i, home = null) {
   // Casa dell'utente (facoltativa): piccolo vantaggio ai posti raggiungibili in circa 2 ore.
   const drive = home && entry.lat != null ? driveMinutes(home, entry) : null;
   const near = drive != null && drive <= ADVICE.driveNearMin;
-  const homePts = drive == null ? 0 : ADVICE.homeBonus - ADVICE.homeMalus * Math.max(0, (drive - ADVICE.drivePenaltyFrom) / 60);
+  const homePts = near ? ADVICE.homeBonus : 0;
+  // Fasce di viaggio: dentro lo stesso giudizio i posti si ordinano prima per fascia, poi per punteggio.
+  const band = drive == null || drive <= 120 ? 0 : drive <= 150 ? 1 : drive <= 180 ? 2 : 3;
   const score = (pw?.score ?? 0) + Math.min(oldBase ?? 0, ADVICE.baseCap) / ADVICE.baseStep - (thin ? ADVICE.thinMalus : 0) - (layered ? ADVICE.layerMalus : 0) + topAdj - (snowOnly ? ADVICE.snowMalus : 0) - (wind != null && wind >= ADVICE.windStrong ? 4 : 0) + homePts - (w.bulletinMax >= 3 ? ADVICE.gradeMalus : 0);
-  return { id: entry.id, name: entry.name, elev, verdict, score, near, reasons: reasons.slice(0, 4), flags: flags.slice(0, 3), facts, summary: { snow3, windWord: windSum, windStrong: windTop >= ADVICE.windStrong, bulletin: bulSum }, bulletinMax: w.bulletinMax ?? null };
+  return { id: entry.id, name: entry.name, elev, verdict, score, near, band, reasons: reasons.slice(0, 4), flags: flags.slice(0, 3), facts, summary: { snow3, windWord: windSum, windStrong: windTop >= ADVICE.windStrong, bulletin: bulSum }, bulletinMax: w.bulletinMax ?? null };
 }
 
 /** La perturbazione in 2-4 frasi, dai posti dell'elenco (quota metà, mediana dei modelli). */
@@ -257,7 +257,7 @@ export function buildAdvice(entries, home = null) {
   for (let i = 0; i < ADVICE.days; i++) {
     const items = usable.map((e) => judgeDay(e, i, home)).filter(Boolean);
     if (!items.length) continue;
-    const by = (v) => items.filter((x) => x.verdict === v).sort((a, b) => b.score - a.score);
+    const by = (v) => items.filter((x) => x.verdict === v).sort((a, b) => a.band - b.band || b.score - a.score);
     days.push({ index: i, date: usable[0].summary.days[i].date, vai: by('vai'), cautela: by('cautela'), no: by('no') });
   }
   return { storm: stormSummary(usable), days };
