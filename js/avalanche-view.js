@@ -272,8 +272,7 @@ export function avalPage({ places, aval, archiveDay, today, overview }) {
       <button class="btn ghost" type="submit">Vedi</button>
       ${archive ? '<a class="btn ghost" href="#/valanghe">Torna a oggi</a>' : ''}
     </form>
-    ${archive ? '' : overviewSection(overview, places)}
-    ${mapsSection(places, aval, archive)}
+    ${archive ? mapsSection(places, aval, archive) : overviewSection(overview, places)}
     <section class="explain">
       <h3>Come leggere</h3>
       ${legend()}

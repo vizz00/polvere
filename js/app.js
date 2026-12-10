@@ -10,7 +10,7 @@ import { mountRadar, unmountRadar } from './radar.js';
 import { renderAddPage } from './addplace.js';
 import { keepPlace } from './myplaces.js';
 import { loadAvalanche, romeDate } from './avalanche.js';
-import { loadOverview, mountOverviewMap } from './avalanche-overview.js';
+import { loadOverview } from './avalanche-overview.js';
 import { avalPlaceBlock, avalPage } from './avalanche-view.js';
 import { evaluateWindows, statusLabel, SECTORS, RULES } from './window.js';
 import { renderSeason } from './season-view.js';
@@ -1182,7 +1182,6 @@ function renderAvalanche(params) {
   }
   const ov = state.overview?.day === today ? state.overview : null;
   app.innerHTML = avalPage({ places, aval, archiveDay, today, overview: ov });
-  if (!archiveDay && ov) mountOverviewMap(app, ov, places).catch(console.error);
   // Dal badge della Panoramica: porta alla scheda del posto (una volta sola per indirizzo).
   const focus = params.get('posto');
   if (focus && aval && state.avalScrolled !== location.hash) {

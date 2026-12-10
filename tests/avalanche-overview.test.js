@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { summarizeRegion, mapSvg, overviewSection } from '../js/avalanche-overview.js';
+import { summarizeRegion, overviewSection } from '../js/avalanche-overview.js';
 
 const bull = JSON.parse(readFileSync(new URL('./fixtures/eaws-2026-11-23-IT-23.it.json', import.meta.url)));
 const id = bull.bulletins[0].regions[0].regionID;
@@ -27,8 +27,8 @@ test('nessuna zona con bollettino: null', () => {
 
 test('disegna mappa e righe', () => {
   const r = summarizeRegion('IT-23', geo, bull, '2026-11-23');
-  assert.match(mapSvg([r], [{ name: 'X', lat: 45.05, lon: 7.05 }]), /<circle/);
-  const html = overviewSection({ day: '2026-11-23', regions: [r] }, []);
+  const html = overviewSection({ day: '2026-11-23', tomorrow: '2026-11-24', regions: [r] }, []);
+  assert.match(html, /albina_files|aineva/i);
   assert.match(html, /Valle d&#39;Aosta/);
   assert.match(overviewSection(null), /Carico/);
 });
