@@ -194,7 +194,7 @@ function placeMarker(lat, lon) {
 // Sfondi senza chiave: OpenStreetMap (anche in versione scura, invertita via CSS),
 // topografico (curve di livello) e satellite Esri.
 const LAYER_KEY = 'mm.mapLayer3';
-const MAPBOX_TOKEN = 'pk.eyJ1Ijoidml6ejAwIiwiYSI6ImNtd2V3d3R3ZjAxeWwyenIyYnBxd2g0dTEifQ.5a9kSc5frG-Ir-3OlZShAg';
+export const MAPBOX_TOKEN = 'pk.eyJ1Ijoidml6ejAwIiwiYSI6ImNtd2V3d3R3ZjAxeWwyenIyYnBxd2g0dTEifQ.5a9kSc5frG-Ir-3OlZShAg';
 const DOT = '#2f7de1'; // pallini blu per tutti i posti...
 const FAV_DOT = '#ffd166'; // ...gialli (come la stella) per quelli con la stella
 let favIds = new Set();

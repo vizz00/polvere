@@ -135,8 +135,50 @@ export function overviewSection(ov, places = []) {
     .join('');
   return `<section class="aval-ov">
     <h2>Panoramica</h2>
-    ${mapSvg(ov.regions, places)}
+    <div class="aval-ov-map" data-aval-map role="img" aria-label="Mappa del grado di pericolo valanghe per micro-zona"></div>
     <div class="aval-ov-list">${rows}</div>
     <p class="aval-meta">Per ogni regione il grado più alto tra le sue micro-zone. Confini: <a href="https://regions.avalanches.org/" target="_blank" rel="noopener">EAWS</a>, bollettini AINEVA e SLF, licenza CC BY 4.0.</p>
   </section>`;
+}
+
+// Mappa con sfondo di terreno (Mapbox Outdoors sul sito vero, OpenTopoMap altrove) e le micro-zone colorate sopra.
+export async function mountOverviewMap(root, ov, places = []) {
+  const el = root.querySelector('[data-aval-map]');
+  if (!el || !ov?.regions?.length || el.dataset.ready) return;
+  el.dataset.ready = '1';
+  const [{ loadLeaflet }, { MAPBOX_TOKEN }] = await Promise.all([import('./leaflet-loader.js'), import('./addplace.js')]);
+  let L;
+  try {
+    L = await loadLeaflet();
+  } catch {
+    el.outerHTML = mapSvg(ov.regions, places);
+    return;
+  }
+  if (!el.isConnected) return;
+  const map = L.map(el, { zoomControl: true, scrollWheelZoom: false, dragging: !L.Browser.mobile, attributionControl: true });
+  const onSite = location.hostname === 'vizz00.github.io';
+  (onSite
+    ? L.tileLayer(`https://api.mapbox.com/styles/v1/mapbox/outdoors-v12/tiles/512/{z}/{x}/{y}@2x?access_token=${MAPBOX_TOKEN}`, {
+        tileSize: 512, zoomOffset: -1, maxZoom: 20,
+        attribution: '&copy; <a href="https://www.mapbox.com/about/maps/" target="_blank" rel="noopener">Mapbox</a> &copy; OpenStreetMap',
+      })
+    : L.tileLayer('https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png', {
+        maxZoom: 17,
+        attribution: '&copy; OpenStreetMap, <a href="https://opentopomap.org" target="_blank" rel="noopener">OpenTopoMap</a> (CC-BY-SA)',
+      })
+  ).addTo(map);
+  const group = L.featureGroup().addTo(map);
+  for (const r of ov.regions) {
+    for (const z of r.zones) {
+      L.geoJSON({ type: 'Feature', geometry: z.geometry }, {
+        style: { color: '#0a1530', weight: 0.8, fillColor: LEVEL_FILL[z.max] || '#555', fillOpacity: 0.62 },
+      })
+        .bindTooltip(`${r.name}: grado ${z.max} (${DANGER_LABEL[z.max] || ''})`, { sticky: true })
+        .addTo(group);
+    }
+  }
+  map.fitBounds(group.getBounds(), { padding: [6, 6] });
+  for (const p of places) {
+    L.circleMarker([p.lat, p.lon], { radius: 5, color: '#000', weight: 1, fillColor: '#fff', fillOpacity: 1 }).bindTooltip(p.name).addTo(map);
+  }
 }
