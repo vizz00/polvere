@@ -18,7 +18,7 @@ import { buildAdvice, dayLabel, advicePlaces, stationBase } from './advice.js';
 import { PRESETS } from './presets.js';
 import { slug } from './geo.js';
 import { savePlace } from './myplaces.js';
-import { loadStations, nearStations, minutesAgo } from './stations.js';
+import { loadStations, nearStations, minutesAgo, snowDepth } from './stations.js';
 import { exportLink, readCode, mergeImport, transferPage } from './transfer.js';
 
 const app = document.getElementById('app');
@@ -684,6 +684,15 @@ const POWDER_SHORT = { ottima: 'Ottima', buona: 'Buona', discreta: 'Discreta', n
 
 // Scheda Neve: ultime 24 ore, poi barre dei prossimi 10 giorni con i totali 1-5 e 6-10.
 // Nel dettaglio (detail) usa la quota scelta e aggiunge la qualità della polvere.
+// Neve al suolo misurata dalla stazione vicina: riquadro a parte sotto le 24 h (solo dove c'è una misura).
+function baseTile(place, band) {
+  const st = state.stations?.data;
+  if (!st || st.example) return '';
+  const b = snowDepth(place, st.stations, place.elevations[band]);
+  if (!b) return '';
+  return `<div class="sc-base" title="Neve al suolo misurata a ${esc(stationName(b.name))} (${b.alt} m, ${Math.round(b.km)} km)"><span class="sc-k"><svg class="sc-fl" viewBox="0 0 24 24" aria-hidden="true">${ICON.snow}</svg>fondo</span><span class="sc-big2">${b.cm}<small>cm</small></span></div>`;
+}
+
 function snowCard(place, { detail = false } = {}) {
   const band = detail && !place.single ? state.prefs.band : overviewBand(place);
   const s = summaryOf(place, band);
@@ -713,9 +722,11 @@ function snowCard(place, { detail = false } = {}) {
   return `<article class="place${detail ? '' : ' compact'}" data-place="${place.id}">
     ${placeHead(place, band)}
     <div class="sc">
-      <div class="sc-last">
-        <span class="sc-k">Ultime 24 h</span>
-        <span class="sc-big">${cmText(s.last24)}<small>cm</small></span>
+      <div class="sc-left">
+        <div class="sc-last">
+          <span class="sc-k">Ultime 24 h</span>
+          <span class="sc-big">${cmText(s.last24)}<small>cm</small></span>
+        </div>${baseTile(place, band)}
       </div>
       <div class="sc-next">
         <div class="sc-tot">
@@ -824,6 +835,7 @@ function powderBadge(place, s) {
 }
 
 function renderOverview() {
+  ensureStations();
   // In alto i posti con la stella, nell'ordine scelto (state.prefs.favorites); sotto gli altri posti cercati.
   let favs = state.prefs.favorites.map(placeById).filter(Boolean);
   let others = myPlaces().filter((p) => !isFav(p.id));
@@ -945,7 +957,7 @@ async function ensureStations() {
     console.error(err);
     state.stations = { data: st?.data || null, error: 'Stazioni non raggiungibili.', loading: false, at: Date.now() };
   }
-  if (route().tab === 'posto') render();
+  if (['posto', 'panoramica'].includes(route().tab)) render();
 }
 
 const stationName = (n) => {
