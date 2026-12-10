@@ -168,6 +168,7 @@ export function judgeDay(entry, i, home = null) {
     wind: `fino a ${Math.round(windTop)} km/h (${fmt(winds)})${windWord ? ` · oggi ${windWord}` : ''}`,
     gust: gustTop > 0 ? `fino a ${Math.round(gustTop)} km/h (${fmt(gusts)})` : 'n.d.',
     base: sb ? `${Math.round(sb.cm)} cm misurati (${sb.name}, ${Math.round(sb.alt)} m)` : 'nessuna stazione vicina',
+    slab: w.slabSource ? `possibili ${w.loaded?.length === 8 ? 'su tutti i versanti' : `a ${w.loaded.join(', ')}`} (${w.slabSource === 'bollettino' ? 'dal bollettino' : 'stima dal vento'})` : 'nessun segnale',
     bulletin: w.bulletinMax != null ? `grado ${w.bulletinMax}${w.bulletinMax >= 4 ? ' (forte)' : w.bulletinMax === 3 ? ' (marcato)' : ''}` : 'non ancora uscito',
   };
 
