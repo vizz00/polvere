@@ -5,6 +5,7 @@
 // con attenzione (▲, es. grado 3) al massimo "con cautela". Il testo non dice mai "sicuro".
 import { powderDays } from './powder.js';
 import { distKm, minutesAgo } from './stations.js';
+import { PRESETS, DRIVE_FROM_LEGNANO, LEGNANO } from './presets.js';
 
 export const ADVICE = {
   days: 3,
@@ -21,8 +22,9 @@ export const ADVICE = {
   stationKm: 9, // stazione più lontana di così: altro versante
   freshLifts: 10, // polvere (cm) che alza di un gradino un fondo scarso
   windStrong: 40, // km/h alla quota del posto
-  homeKm: 100, // km in linea d'aria da casa: sotto, circa 2 ore di macchina
-  homeBonus: 3, // punti in più per chi è vicino a casa
+  driveMinPerKm: 1.2, // minuti di guida per km in linea d'aria (strade di montagna): Legnano-Engelberg 141 km = ~2h50 (reale 2h44), Legnano-Cervinia 106 km = ~2h07
+  driveNearMin: 105, // fino a 1h45: "vicino"
+  homeBonus: 3, // punti in più per chi è vicinissimo a casa (entro 1h45)
   gradeMalus: 3, // punti in meno con bollettino grado 3
   uncertain: 2.5, // massimo/mediana dei modelli oltre cui diciamo che non sono d'accordo
   // Fondo vecchio (idea Meteo Morris): conta la neve che c'era già sotto la fresca.
@@ -166,6 +168,7 @@ export function judgeDay(entry, i, home = null) {
     wind: `fino a ${Math.round(windTop)} km/h (${fmt(winds)})${windWord ? ` · oggi ${windWord}` : ''}`,
     gust: gustTop > 0 ? `fino a ${Math.round(gustTop)} km/h (${fmt(gusts)})` : 'n.d.',
     base: sb ? `${Math.round(sb.cm)} cm misurati (${sb.name}, ${Math.round(sb.alt)} m)` : 'nessuna stazione vicina',
+    slab: w.slabSource ? `possibili ${w.loaded?.length === 8 ? 'su tutti i versanti' : `a ${w.loaded.join(', ')}`} (${w.slabSource === 'bollettino' ? 'dal bollettino' : 'stima dal vento'})` : 'nessun segnale',
     bulletin: w.bulletinMax != null ? `grado ${w.bulletinMax}${w.bulletinMax >= 4 ? ' (forte)' : w.bulletinMax === 3 ? ' (marcato)' : ''}` : 'non ancora uscito',
   };
 
@@ -195,9 +198,15 @@ export function judgeDay(entry, i, home = null) {
 
   // Punteggio per ordinare dentro lo stesso gruppo: neve nuova, fondo, meno vento.
   // Casa dell'utente (facoltativa): piccolo vantaggio ai posti raggiungibili in circa 2 ore.
-  const near = !!home && entry.lat != null && km(home, entry) <= ADVICE.homeKm;
-  const score = (pw?.score ?? 0) + Math.min(oldBase ?? 0, ADVICE.baseCap) / ADVICE.baseStep - (thin ? ADVICE.thinMalus : 0) - (layered ? ADVICE.layerMalus : 0) + topAdj - (snowOnly ? ADVICE.snowMalus : 0) - (wind != null && wind >= ADVICE.windStrong ? 4 : 0) + (near ? ADVICE.homeBonus : 0) - (w.bulletinMax >= 3 ? ADVICE.gradeMalus : 0);
-  return { id: entry.id, name: entry.name, elev, verdict, score, near, reasons: reasons.slice(0, 4), flags: flags.slice(0, 3), facts, summary: { snow3, windWord: windSum, windStrong: windTop >= ADVICE.windStrong, bulletin: bulSum }, bulletinMax: w.bulletinMax ?? null };
+  const drive = home && entry.lat != null ? driveMinutes(home, entry) : null;
+  const near = drive != null && drive <= ADVICE.driveNearMin;
+  const homePts = near ? ADVICE.homeBonus : 0;
+  // Fasce di viaggio: dentro lo stesso giudizio i posti si ordinano prima per fascia, poi per punteggio.
+  // Fasce di neve fresca (3 giorni): l'app è "polvere", chi ha poca neve nuova scende sotto gli altri.
+  const snowTier = snow3 >= 15 ? 0 : snow3 >= 5 ? 1 : 2;
+  const band = drive == null || drive <= 120 ? 0 : drive <= 150 ? 1 : drive <= 180 ? 2 : 3;
+  const score = (pw?.score ?? 0) + Math.min(oldBase ?? 0, ADVICE.baseCap) / ADVICE.baseStep - (thin ? ADVICE.thinMalus : 0) - (layered ? ADVICE.layerMalus : 0) + topAdj - (snowOnly ? ADVICE.snowMalus : 0) - (wind != null && wind >= ADVICE.windStrong ? 4 : 0) + homePts - (w.bulletinMax >= 3 ? ADVICE.gradeMalus : 0);
+  return { id: entry.id, name: entry.name, elev, verdict, score, near, band, snowTier, reasons: reasons.slice(0, 4), flags: flags.slice(0, 3), facts, summary: { snow3, windWord: windSum, windStrong: windTop >= ADVICE.windStrong, bulletin: bulSum }, bulletinMax: w.bulletinMax ?? null };
 }
 
 /** La perturbazione in 2-4 frasi, dai posti dell'elenco (quota metà, mediana dei modelli). */
@@ -251,13 +260,22 @@ export function buildAdvice(entries, home = null) {
   for (let i = 0; i < ADVICE.days; i++) {
     const items = usable.map((e) => judgeDay(e, i, home)).filter(Boolean);
     if (!items.length) continue;
-    const by = (v) => items.filter((x) => x.verdict === v).sort((a, b) => b.score - a.score);
+    const by = (v) => items.filter((x) => x.verdict === v).sort((a, b) => a.snowTier - b.snowTier || a.band - b.band || b.score - a.score);
     days.push({ index: i, date: usable[0].summary.days[i].date, vai: by('vai'), cautela: by('cautela'), no: by('no') });
   }
   return { storm: stormSummary(usable), days };
 }
 
 const rad = (d) => (d * Math.PI) / 180;
+/** Stima del tempo di guida da casa (minuti): linea d'aria x fattore montagna. Senza chiavi né servizi esterni. */
+export function driveMinutes(a, b) {
+  // Casa vicino a Legnano: tempi stimati posto per posto (la linea d'aria sbaglia molto oltre le Alpi).
+  if (km(a, LEGNANO) < 25) {
+    const pr = PRESETS.find((p) => DRIVE_FROM_LEGNANO[p.name] != null && km(p, b) < 3);
+    if (pr) return DRIVE_FROM_LEGNANO[pr.name];
+  }
+  return km(a, b) * ADVICE.driveMinPerKm;
+}
 function km(a, b) {
   const h = Math.sin(rad(b.lat - a.lat) / 2) ** 2 + Math.cos(rad(a.lat)) * Math.cos(rad(b.lat)) * Math.sin(rad(b.lon - a.lon) / 2) ** 2;
   return 12742 * Math.asin(Math.sqrt(h));

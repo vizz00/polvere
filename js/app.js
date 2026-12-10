@@ -352,7 +352,7 @@ function homeBlock() {
     ? `<ul class="home-results">${hs.results.map((r, i) => `<li><button type="button" class="home-pick" data-home-pick="${i}">${esc(r.name)}${r.admin1 ? `, ${esc(r.admin1)}` : ''}${r.country ? ` (${esc(r.country)})` : ''}</button></li>`).join('')}</ul>`
     : hs?.message ? `<p class="muted small">${esc(hs.message)}</p>` : '';
   return `<details class="home-block" data-open-key="adv|home" ${openDays.has('adv|home') || hs ? 'open' : ''}>
-    <summary>${home ? `Casa: <b>${esc(home.name)}</b> · cambia` : 'Imposta casa: i posti a meno di 2 ore salgono'}</summary>
+    <summary>${home ? `Casa: <b>${esc(home.name)}</b> · cambia` : 'Imposta casa: i posti più vicini salgono in classifica'}</summary>
     <form class="home-form" data-home-form>
       <input type="search" name="q" placeholder="Il tuo paese o città" autocomplete="off" aria-label="Il tuo paese o città">
       <button type="submit" class="btn">Cerca</button>
@@ -444,7 +444,7 @@ function renderAdvice() {
     const SHOW = { vai: 8, cautela: 5, no: 0 }; // il resto sta dietro "Altri"
     const item = (x) => {
       const sm = x.summary;
-      const rows = [['Neve', x.facts.snow], ['Vento', x.facts.wind], ['Raffiche', x.facts.gust], ['Fondo', x.facts.base], ['Bollettino', x.facts.bulletin]]
+      const rows = [['Neve', x.facts.snow], ['Vento', x.facts.wind], ['Raffiche', x.facts.gust], ['Fondo', x.facts.base], ['Accumuli', x.facts.slab], ['Bollettino', x.facts.bulletin]]
         .map(([k, v]) => `<span class="adv-k">${k}</span><span class="adv-v">${esc(v)}</span>`)
         .join('');
       const flags = x.flags.length ? `<span class="adv-flags">${x.flags.map((f) => `<span class="adv-flag">${esc(f)}</span>`).join('')}</span>` : '';
@@ -453,7 +453,7 @@ function renderAdvice() {
         : `<a class="adv-open" href="#/posto/${esc(x.id)}?giorno=${day.date}">Apri il posto ›</a>`;
       const k = `adv|item|${day.date}|${x.id}`;
       return `<li><details class="adv-item" data-open-key="${k}" ${openDays.has(k) ? 'open' : ''}>
-        <summary><span class="adv-name">${esc(x.name)}${x.near ? ' <span class="adv-near" title="Circa 2 ore di macchina o meno da casa">vicino</span>' : ''}</span>
+        <summary><span class="adv-name">${esc(x.name)}${x.near ? ' <span class="adv-near" title="Meno di 1h45 di macchina da casa">vicino</span>' : ''}</span>
           <span class="adv-sum">${advCm(sm.snow3)} cm in 3 giorni · <span class="${sm.windStrong ? 'hot' : ''}">${esc(sm.windWord)}</span> · ${esc(sm.bulletin)}</span>
           <svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></summary>
         <div class="adv-body"><span class="adv-facts">${rows}</span>${flags}${open}</div>
