@@ -5,6 +5,7 @@
 // con attenzione (▲, es. grado 3) al massimo "con cautela". Il testo non dice mai "sicuro".
 import { powderDays } from './powder.js';
 import { distKm, minutesAgo } from './stations.js';
+import { PRESETS, DRIVE_FROM_LEGNANO, LEGNANO } from './presets.js';
 
 export const ADVICE = {
   days: 3,
@@ -278,6 +279,11 @@ export function buildAdvice(entries, home = null) {
 const rad = (d) => (d * Math.PI) / 180;
 /** Stima del tempo di guida da casa (minuti): linea d'aria x fattore montagna. Senza chiavi né servizi esterni. */
 export function driveMinutes(a, b) {
+  // Casa vicino a Legnano: tempi stimati posto per posto (la linea d'aria sbaglia molto oltre le Alpi).
+  if (km(a, LEGNANO) < 25) {
+    const pr = PRESETS.find((p) => DRIVE_FROM_LEGNANO[p.name] != null && km(p, b) < 3);
+    if (pr) return DRIVE_FROM_LEGNANO[pr.name];
+  }
   return km(a, b) * ADVICE.driveMinPerKm;
 }
 function km(a, b) {
