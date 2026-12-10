@@ -227,7 +227,7 @@ export function snowBars(series, opts = {}) {
   dayKeys.forEach((d, k) => {
     const idx = times.map((t, i) => (t.startsWith(d) ? i : -1)).filter((i) => i >= 0);
     const x1 = k === 0 ? PAD.l : x(idx[0]);
-    if (k > 0) svg += `<line class="day-sep" x1="${x1}" x2="${x1}" y1="${t0}" y2="${bottom}"/><line class="day-sep" x1="${x1}" x2="${x1}" y1="${bottom + 20}" y2="${bottom + 60}"/>`;
+    if (k > 0) svg += `<line class="day-sep" x1="${x1}" x2="${x1}" y1="${t0}" y2="${bottom}"/><line class="day-sep" x1="${x1}" x2="${x1}" y1="${bottom + 20}" y2="${bottom + 44}"/>`;
   });
   svg += dayAxis(times, x, t0, bottom + 16, true, bottom);
   for (const s of slots) {
