@@ -837,8 +837,9 @@ h1, h2, h3, .page-title, .summary-main, .total-num, .place-head .ss-cell b, .dl 
 .adv-none, .adv-note { font-size: 13px; color: var(--muted); }
 .adv-count { color: var(--muted); font-weight: 600; letter-spacing: 0; }
 .adv-more { margin-top: 6px; }
-.adv-more > summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; color: var(--accent); font-weight: 600; font-size: 14px; }
+.adv-more summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; color: var(--accent); font-weight: 600; font-size: 14px; }
 .adv-more ul { margin-top: 6px; }
+.adv-more .adv-item summary { gap: 8px; }
 .adv-near { font-family: system-ui, sans-serif; font-size: 11px; font-weight: 600; color: var(--accent); border: 1px solid var(--line); border-radius: 6px; padding: 0 5px; margin-left: 6px; vertical-align: 2px; }
 .home-block { margin: 14px 0 0; border-top: 1px solid var(--line); padding-top: 10px; }
 .home-block summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; color: var(--accent); font-size: 14px; }
