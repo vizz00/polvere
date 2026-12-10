@@ -498,8 +498,7 @@ body.radar-mode main {
 .chart.strip { margin-top: -4px; }
 .chart .cloud-area { fill: #8b98b8; fill-opacity: .22; stroke: #8b98b8; stroke-opacity: .6; stroke-width: 1; }
 .chart .bar-snow { fill: #4f7cff; }
-.chart .day-band { fill: #fff; fill-opacity: .045; }
-.chart .day-sep { stroke: #8fa0d0; stroke-opacity: .55; stroke-width: 1.5; }
+.chart .day-sep { stroke: #8fa0d0; stroke-opacity: .7; stroke-width: 2.5; }
 .chart .bar-hi { fill: #4f7cff; fill-opacity: .3; }
 .chart .pill { fill: #1f4fd6; }
 .chart .pill.zero { fill: var(--bg-2); }

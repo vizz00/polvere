@@ -1067,7 +1067,7 @@ function chartBlock(place, band) {
   const hl = state.prefs.chartModel && series.byModel[state.prefs.chartModel] ? state.prefs.chartModel : '';
   const elev = d.data.elev;
   const ref = cur.ref === 'elev' ? { value: elev, label: `quota ${elev} m` } : cur.ref === 0 ? { value: 0, label: '0 °C' } : null;
-  const chart = cur.id === 'snowTotal' ? snowBars(series, { highlight: hl }) : lineChart(series, {
+  const chart = cur.id === 'snowTotal' ? snowBars(series, { highlight: hl, color: snowColor }) : lineChart(series, {
     key: cur.id,
     label: cur.label,
     min: cur.min,

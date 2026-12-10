@@ -227,8 +227,6 @@ export function snowBars(series, opts = {}) {
   dayKeys.forEach((d, k) => {
     const idx = times.map((t, i) => (t.startsWith(d) ? i : -1)).filter((i) => i >= 0);
     const x1 = k === 0 ? PAD.l : x(idx[0]);
-    const x2 = Math.min(Wd - PAD.r, x(idx.at(-1)) + slotW);
-    if (k % 2 === 1) svg += `<rect class="day-band" x="${x1}" y="${t0}" width="${x2 - x1}" height="${H - t0 - 4}" rx="6"/>`;
     if (k > 0) svg += `<line class="day-sep" x1="${x1}" x2="${x1}" y1="${t0}" y2="${H - 4}"/>`;
   });
   svg += dayAxis(times, x, t0, bottom + 16);
@@ -251,7 +249,7 @@ export function snowBars(series, opts = {}) {
     const cx = d.mid != null ? x(d.mid) : x((d.first + d.last) / 2);
     const txt = d.sum < 0.5 ? '–' : `${Math.round(d.sum)} cm`;
     const w = txt.length * 7 + 14;
-    svg += `<rect class="pill${d.sum < 0.5 ? ' zero' : ''}" x="${cx - w / 2}" y="${bottom + 54}" width="${w}" height="20" rx="10"/><text class="pill-t" x="${cx}" y="${bottom + 68}" text-anchor="middle">${txt}</text>`;
+    svg += `<rect class="pill${d.sum < 0.5 ? ' zero' : ''}"${d.sum >= 0.5 && opts.color ? ` style="fill:${opts.color(d.sum)}"` : ''} x="${cx - w / 2}" y="${bottom + 54}" width="${w}" height="20" rx="10"/><text class="pill-t" x="${cx}" y="${bottom + 68}" text-anchor="middle">${txt}</text>`;
   }
   return {
     width: Wd,
