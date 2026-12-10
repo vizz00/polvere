@@ -21,8 +21,12 @@ export const ADVICE = {
   stationKm: 9, // stazione più lontana di così: altro versante
   freshLifts: 10, // polvere (cm) che alza di un gradino un fondo scarso
   windStrong: 40, // km/h alla quota del posto
-  homeKm: 100, // km in linea d'aria da casa: sotto, circa 2 ore di macchina
-  homeBonus: 3, // punti in più per chi è vicino a casa
+  driveMinPerKm: 1.2, // minuti di guida per km in linea d'aria (strade di montagna): Legnano-Engelberg 141 km = ~2h50 (reale 2h44), Legnano-Cervinia 106 km = ~2h07
+  driveNearMin: 120, // fino a 2 ore: "vicino"
+  drivePenaltyFrom: 105, // da qui il vantaggio scende piano piano
+  driveMaxMin: 180, // oltre 3 ore: meglio di no
+  homeBonus: 3, // punti in più per chi è vicinissimo a casa (scendono fino a -6 a 3 ore)
+  homeMalus: 9,
   gradeMalus: 3, // punti in meno con bollettino grado 3
   uncertain: 2.5, // massimo/mediana dei modelli oltre cui diciamo che non sono d'accordo
   // Fondo vecchio (idea Meteo Morris): conta la neve che c'era già sotto la fresca.
@@ -195,8 +199,16 @@ export function judgeDay(entry, i, home = null) {
 
   // Punteggio per ordinare dentro lo stesso gruppo: neve nuova, fondo, meno vento.
   // Casa dell'utente (facoltativa): piccolo vantaggio ai posti raggiungibili in circa 2 ore.
-  const near = !!home && entry.lat != null && km(home, entry) <= ADVICE.homeKm;
-  const score = (pw?.score ?? 0) + Math.min(oldBase ?? 0, ADVICE.baseCap) / ADVICE.baseStep - (thin ? ADVICE.thinMalus : 0) - (layered ? ADVICE.layerMalus : 0) + topAdj - (snowOnly ? ADVICE.snowMalus : 0) - (wind != null && wind >= ADVICE.windStrong ? 4 : 0) + (near ? ADVICE.homeBonus : 0) - (w.bulletinMax >= 3 ? ADVICE.gradeMalus : 0);
+  const drive = home && entry.lat != null ? driveMinutes(home, entry) : null;
+  const near = drive != null && drive <= ADVICE.driveNearMin;
+  const homePts = drive == null ? 0 : ADVICE.homeBonus - ADVICE.homeMalus * Math.min(1, Math.max(0, (drive - ADVICE.drivePenaltyFrom) / (ADVICE.driveMaxMin - ADVICE.drivePenaltyFrom)));
+  if (drive != null && drive > ADVICE.driveMaxMin) {
+    verdict = 'no';
+    const t = `${Math.floor(drive / 60)}h${String(Math.round(drive % 60)).padStart(2, '0')}`;
+    flags.unshift(`troppo lontano da casa (circa ${t} di macchina)`);
+    reasons.unshift(flags[0]);
+  }
+  const score = (pw?.score ?? 0) + Math.min(oldBase ?? 0, ADVICE.baseCap) / ADVICE.baseStep - (thin ? ADVICE.thinMalus : 0) - (layered ? ADVICE.layerMalus : 0) + topAdj - (snowOnly ? ADVICE.snowMalus : 0) - (wind != null && wind >= ADVICE.windStrong ? 4 : 0) + homePts - (w.bulletinMax >= 3 ? ADVICE.gradeMalus : 0);
   return { id: entry.id, name: entry.name, elev, verdict, score, near, reasons: reasons.slice(0, 4), flags: flags.slice(0, 3), facts, summary: { snow3, windWord: windSum, windStrong: windTop >= ADVICE.windStrong, bulletin: bulSum }, bulletinMax: w.bulletinMax ?? null };
 }
 
@@ -258,6 +270,10 @@ export function buildAdvice(entries, home = null) {
 }
 
 const rad = (d) => (d * Math.PI) / 180;
+/** Stima del tempo di guida da casa (minuti): linea d'aria x fattore montagna. Senza chiavi né servizi esterni. */
+export function driveMinutes(a, b) {
+  return km(a, b) * ADVICE.driveMinPerKm;
+}
 function km(a, b) {
   const h = Math.sin(rad(b.lat - a.lat) / 2) ** 2 + Math.cos(rad(a.lat)) * Math.cos(rad(b.lat)) * Math.sin(rad(b.lon - a.lon) / 2) ** 2;
   return 12742 * Math.asin(Math.sqrt(h));

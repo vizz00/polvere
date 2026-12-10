@@ -352,7 +352,7 @@ function homeBlock() {
     ? `<ul class="home-results">${hs.results.map((r, i) => `<li><button type="button" class="home-pick" data-home-pick="${i}">${esc(r.name)}${r.admin1 ? `, ${esc(r.admin1)}` : ''}${r.country ? ` (${esc(r.country)})` : ''}</button></li>`).join('')}</ul>`
     : hs?.message ? `<p class="muted small">${esc(hs.message)}</p>` : '';
   return `<details class="home-block" data-open-key="adv|home" ${openDays.has('adv|home') || hs ? 'open' : ''}>
-    <summary>${home ? `Casa: <b>${esc(home.name)}</b> · cambia` : 'Imposta casa: i posti a meno di 2 ore salgono'}</summary>
+    <summary>${home ? `Casa: <b>${esc(home.name)}</b> · cambia` : 'Imposta casa: i posti entro 2 ore salgono, oltre 3 ore no'}</summary>
     <form class="home-form" data-home-form>
       <input type="search" name="q" placeholder="Il tuo paese o città" autocomplete="off" aria-label="Il tuo paese o città">
       <button type="submit" class="btn">Cerca</button>
