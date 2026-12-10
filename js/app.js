@@ -332,6 +332,8 @@ function toggleAspect(placeId, aspect) {
 
 // ---------- consiglio: dove andare ----------
 
+const advCm = (v) => (v < 10 ? Math.round(v) : Math.round(v / 5) * 5);
+
 const ADVICE_GROUPS = [
   ['vai', 'Vai qui', 'adv-vai'],
   ['cautela', 'Con cautela', 'adv-cautela'],
@@ -440,12 +442,21 @@ function renderAdvice() {
       .join('');
     const SHOW = { vai: 8, cautela: 5, no: 0 }; // il resto sta dietro "Altri"
     const item = (x) => {
+      const sm = x.summary;
       const rows = [['Neve', x.facts.snow], ['Vento', x.facts.wind], ['Fondo', x.facts.base], ['Bollettino', x.facts.bulletin]]
         .map(([k, v]) => `<span class="adv-k">${k}</span><span class="adv-v">${esc(v)}</span>`)
         .join('');
       const flags = x.flags.length ? `<span class="adv-flags">${x.flags.map((f) => `<span class="adv-flag">${esc(f)}</span>`).join('')}</span>` : '';
-      const inner = `<span class="adv-name">${esc(x.name)}${x.near ? ' <span class="adv-near" title="Circa 2 ore di macchina o meno da casa">vicino</span>' : ''}</span><span class="adv-facts">${rows}</span>${flags}`;
-      return `<li>${x.preset ? `<a href="#/consiglio" data-advice-pin="${esc(x.id)}">${inner}</a>` : `<a href="#/posto/${esc(x.id)}?giorno=${day.date}">${inner}</a>`}</li>`;
+      const open = x.preset
+        ? `<a class="adv-open" href="#/consiglio" data-advice-pin="${esc(x.id)}">Apri il posto ›</a>`
+        : `<a class="adv-open" href="#/posto/${esc(x.id)}?giorno=${day.date}">Apri il posto ›</a>`;
+      const k = `adv|item|${day.date}|${x.id}`;
+      return `<li><details class="adv-item" data-open-key="${k}" ${openDays.has(k) ? 'open' : ''}>
+        <summary><span class="adv-name">${esc(x.name)}${x.near ? ' <span class="adv-near" title="Circa 2 ore di macchina o meno da casa">vicino</span>' : ''}</span>
+          <span class="adv-sum">${advCm(sm.snow3)} cm in 3 giorni · <span class="${sm.windStrong ? 'hot' : ''}">${esc(sm.windWord)}</span> · ${esc(sm.bulletin)}</span>
+          <svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></summary>
+        <div class="adv-body"><span class="adv-facts">${rows}</span>${flags}${open}</div>
+      </details></li>`;
     };
     const group = ([key, title, cls]) => {
       const list = day[key];

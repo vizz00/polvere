@@ -805,7 +805,15 @@ h1, h2, h3, .page-title, .summary-main, .total-num, .place-head .ss-cell b, .dl 
 .adv-cautela h3 { color: var(--win-warn); } .adv-cautela h3::before { clip-path: polygon(50% 0, 100% 100%, 0 100%); }
 .adv-no h3 { color: var(--win-closed); } .adv-no h3::before { clip-path: polygon(15% 0, 50% 35%, 85% 0, 100% 15%, 65% 50%, 100% 85%, 85% 100%, 50% 65%, 15% 100%, 0 85%, 35% 50%, 0 15%); }
 .adv-group ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
-.adv-group a { display: block; background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; color: var(--text); text-decoration: none; min-height: 44px; }
+.adv-item { background: var(--card); border: 1px solid var(--line); border-radius: 12px; }
+.adv-item summary { position: relative; display: block; list-style: none; padding: 10px 36px 10px 12px; min-height: 44px; cursor: pointer; }
+.adv-item summary::-webkit-details-marker { display: none; }
+.adv-item summary .chev { position: absolute; right: 10px; top: 14px; width: 18px; height: 18px; color: var(--muted); transition: transform .15s; }
+.adv-item[open] summary .chev { transform: rotate(180deg); }
+.adv-sum { display: block; font-size: 13px; color: var(--muted); margin-top: 2px; }
+.adv-sum .hot { color: var(--win-warn); font-weight: 600; }
+.adv-body { padding: 0 12px 12px; }
+.adv-open { display: inline-block; margin-top: 8px; color: var(--accent); font-weight: 600; font-size: 14px; text-decoration: none; padding: 8px 0; }
 .adv-name { display: block; font-weight: 700; font-family: var(--display); }
 .adv-why { display: block; font-size: 13px; color: var(--muted); margin-top: 2px; line-height: 1.35; }
 .adv-none, .adv-note { font-size: 13px; color: var(--muted); }

@@ -106,6 +106,11 @@ export function judgeDay(entry, i, home = null) {
   const series = (get, round) => span.map((x) => (x == null || get(x) == null ? '–' : round(get(x))));
   const snows = series(snowOf, (v) => String(cm(v)));
   const winds = series((x) => x.wind?.speed, (v) => String(Math.round(v)));
+  // Riassunto per la scheda chiusa: neve dei 3 giorni, se ha fatto tanto vento (il peggiore dei 3), bollettino.
+  const snow3 = sum(span.map((x) => (x ? snowOf(x) : 0)));
+  const windTop = Math.max(0, ...span.map((x) => x?.wind?.speed ?? 0));
+  const windSum = windTop >= ADVICE.windNo ? 'vento molto forte' : windTop >= ADVICE.windStrong ? 'vento forte' : windTop >= 20 ? 'vento moderato' : 'poco vento';
+  const bulSum = w.bulletinMax != null ? `grado ${w.bulletinMax}` : 'senza bollettino';
   const fmt = (a) => `${a[0]} · ${a[1]} → ${a[2]}`;
   const windWord = wind == null ? '' : wind >= ADVICE.windNo ? 'molto forte' : wind >= ADVICE.windStrong ? 'forte' : wind >= 20 ? 'moderato' : 'debole';
   const q = pw?.label && pw.score >= 4 ? `polvere ${pw.label.toLowerCase()}${pw.ratio >= 12 ? ', leggera' : ''}` : '';
@@ -144,7 +149,7 @@ export function judgeDay(entry, i, home = null) {
   // Casa dell'utente (facoltativa): piccolo vantaggio ai posti raggiungibili in circa 2 ore.
   const near = !!home && entry.lat != null && km(home, entry) <= ADVICE.homeKm;
   const score = (pw?.score ?? 0) + Math.min(sb ? sb.cm : base, 40) / 8 - (wind != null && wind >= ADVICE.windStrong ? 4 : 0) + (near ? ADVICE.homeBonus : 0) - (w.bulletinMax >= 3 ? ADVICE.gradeMalus : 0);
-  return { id: entry.id, name: entry.name, elev, verdict, score, near, reasons: reasons.slice(0, 4), flags: flags.slice(0, 3), facts, bulletinMax: w.bulletinMax ?? null };
+  return { id: entry.id, name: entry.name, elev, verdict, score, near, reasons: reasons.slice(0, 4), flags: flags.slice(0, 3), facts, summary: { snow3, windWord: windSum, windStrong: windTop >= ADVICE.windStrong, bulletin: bulSum }, bulletinMax: w.bulletinMax ?? null };
 }
 
 /** La perturbazione in 2-4 frasi, dai posti dell'elenco (quota metà, mediana dei modelli). */
