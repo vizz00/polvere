@@ -2,8 +2,8 @@
 // e le restituisce all'app in formato compatto, con i permessi (CORS) che il sito originale non dà.
 // Dati: Dati Meteo Asti, licenza CC BY 2.5 IT (citare la fonte).
 const SORGENTE = 'https://maps.datimeteoasti.it/api/mapStations';
-// Rettangolo delle zone che interessano (Valle d'Aosta, Valsesia, Ossola, Gressoney, Cervino).
-const AREA = { latMin: 45.55, latMax: 46.65, lonMin: 6.85, lonMax: 8.95 };
+// Rettangolo delle zone che interessano: Alpi Marittime/Cozie/Graie, Valle d'Aosta, Valsesia, Ossola.
+const AREA = { latMin: 44.0, latMax: 46.65, lonMin: 6.55, lonMax: 8.95 }; // Alpi occidentali e centrali (VdA, Piemonte, Ossola)
 const QUOTA_MIN = 1400; // sotto questa quota si tengono solo le stazioni con neve al suolo
 
 const num = (v) => {
@@ -43,19 +43,45 @@ export function compatta(json) {
 }
 
 // Stazioni svizzere SLF (IMIS) vicino ai posti: [codice, nome, quota, lat, lon]. Fonte: SLF.
+// Max ~40: il piano gratuito di Cloudflare permette 50 richieste per chiamata.
 const SLF = [
-  ['GOR2', 'Gornergratsee', 2953, 45.9872, 7.7836],
-  ['ZER1', 'Platthorn', 3345, 46.0537, 7.7363],
-  ['ZER2', 'Triftchumme', 2752, 46.0422, 7.7274],
-  ['ANV3', 'Tracuit', 2589, 46.1212, 7.6564],
-  ['SPN1', 'Chesselhorn', 2980, 46.2183, 8.0814],
-  ['SPN2', 'Ze Seewe', 2620, 46.2294, 8.1176],
+  ['ARO1', 'La Cassorte', 3300, 46.0354, 7.4353],
+  ['ARO2', 'Les Fontanesses', 2847, 46.0288, 7.4459],
+  ['ATT2', 'Lac des Vaux', 2550, 46.1053, 7.2699],
   ['BED1', 'Lucendro', 2963, 46.5389, 8.5195],
   ['BED3', 'Cassinello', 2101, 46.4912, 8.5219],
-  ['BED4', 'Sabbioni', 2305, 46.5256, 8.4964],
-  ['GOM1', 'Chummehorn', 2728, 46.4215, 8.242],
-  ['BOG1', 'Martschenspitz', 2688, 46.3283, 8.46],
-  ['BOG3', 'Bombögn Wind', 2179, 46.3062, 8.491],
+  ['BEL2', 'Belalp', 2554, 46.3948, 7.9742],
+  ['BER1', 'Lagalb', 2956, 46.4315, 10.0236],
+  ['BIN4', 'Schapleralpa', 2354, 46.3482, 8.2090],
+  ['BOG1', 'Martschenspitz', 2688, 46.3283, 8.4600],
+  ['BOV1', 'Pointe de Boveire', 3211, 45.9945, 7.2399],
+  ['BOV2', 'Pointe de Toules', 2687, 45.9848, 7.2372],
+  ['CAM1', 'Tremorgio', 2668, 46.4827, 8.7004],
+  ['EGH2', 'Flesch', 2500, 46.4168, 8.0917],
+  ['FOU2', 'Glacier de l\'Evole', 2800, 45.9718, 7.0672],
+  ['FUL1', 'Grand Chavalard', 2899, 46.1787, 7.1130],
+  ['GOM1', 'Chummehorn', 2728, 46.4215, 8.2420],
+  ['GOR2', 'Gornergratsee', 2953, 45.9872, 7.7836],
+  ['HTR1', 'Chilchalphorn', 3040, 46.5334, 9.1541],
+  ['HTR3', 'Unter Surettasee', 2200, 46.5365, 9.3485],
+  ['JUL1', 'Piz Bardella', 2838, 46.4823, 9.7029],
+  ['LAG1', 'Lagrev', 3085, 46.4489, 9.7331],
+  ['LAG3', 'Materdell', 2300, 46.4245, 9.6978],
+  ['MES1', 'Piz Pian Grand', 2688, 46.4175, 9.1557],
+  ['MES2', 'Pian Grand', 2384, 46.4140, 9.1603],
+  ['OBW1', 'Sidelhorn', 2733, 46.5498, 8.3084],
+  ['OBW3', 'Mällige', 2194, 46.5079, 8.3545],
+  ['OFE1', 'Piz Dora', 2949, 46.6051, 10.3061],
+  ['SAA1', 'Platthorn', 3245, 46.1663, 7.8613],
+  ['SAA4', 'Gibidum', 2680, 46.1245, 7.9055],
+  ['SAA5', 'Mälliga', 2952, 46.1275, 7.9814],
+  ['SPN1', 'Chesselhorn', 2980, 46.2183, 8.0814],
+  ['SPN2', 'Ze Seewe', 2620, 46.2294, 8.1176],
+  ['URS1', 'Gross Schijen', 2784, 46.6681, 8.6383],
+  ['VAL2', 'Vallascia', 2268, 46.5490, 8.6138],
+  ['ZER1', 'Platthorn', 3345, 46.0537, 7.7363],
+  ['ZER2', 'Triftchumme', 2752, 46.0422, 7.7274],
+  ['ZER4', 'Stafelalp', 2408, 45.9980, 7.7024],
 ];
 
 // Ultima misura di una stazione SLF (valori ogni 30 minuti; vento in m/s, qui in km/h).
@@ -94,6 +120,87 @@ async function slfTutte() {
   return res.filter(Boolean);
 }
 
+// Stazioni ARPA Lombardia (dati.lombardia.it, CC BY 4.0): [id, nome, quota, lat, lon, sensore temperatura, vento, direzione, neve].
+const LOM = [
+  [12, 'Valdidentro Arnoga', 1880, 46.4588, 10.2420, 28, null, null, null],
+  [13, 'Valdidentro Cancano', 1948, 46.5144, 10.3168, 29, 209, 208, 205],
+  [16, 'Valfurva Ghiacciaio dei Forni', 2180, 46.4208, 10.5554, 31, 211, 210, 207],
+  [27, 'Chiesa in Valmalenco Alpe dell\' Oro', 2040, 46.3215, 9.7631, 1346, null, null, 66],
+  [28, 'Chiesa in Valmalenco Alpe Entova', 1905, 46.3214, 9.8341, 53, null, null, 12753],
+  [29, 'Chiesa in Valmalenco Funivia Bernina', 2014, 46.2908, 9.8637, 54, null, null, 67],
+  [30, 'Lanzada Campo Moro', 1970, 46.3058, 9.9275, null, null, null, 68],
+  [45, 'Valfurva Ruinon RTU 206', 2140, 46.4433, 10.4617, 83, null, null, null],
+  [46, 'Valdidentro Monte Trela', 2330, 46.5028, 10.2674, 86, null, null, 84],
+  [58, 'Carona Lago Fregabolgia', 1955, 46.0244, 9.8631, 115, 17468, 17470, 117],
+  [81, 'Valdisotto Val Pola RTU 100', 2350, 46.3765, 10.3284, 25, null, null, null],
+  [92, 'Valfurva Confinale', 2300, 46.4429, 10.4702, 1436, null, null, 1438],
+  [143, 'Livigno Passo Foscagno', 2320, 46.4944, 10.2075, 11144, 11814, 4031, null],
+  [144, 'Madesimo Spluga', 1915, 46.4717, 9.3481, 4034, 11815, 4039, null],
+  [146, 'Mezzoldo Passo S.Marco', 1824, 46.0383, 9.6287, 4050, 11817, 4055, null],
+  [832, 'Lanzada Palù', 2151, 46.2929, 9.8845, 8092, 11754, 9763, 8093],
+  [833, 'Gerola Alta Pescegallo', 1875, 46.0262, 9.5711, 8013, 11755, 9757, 8014],
+  [835, 'Valdisotto Oga S. Colombano', 2300, 46.4536, 10.3060, 8008, 11756, 9756, 8009],
+  [846, 'Edolo Pantano d\'Avio', 2108, 46.1770, 10.4728, 8019, 11758, 9759, 8020],
+  [847, 'Carona Carisole', 1954, 46.0385, 9.7938, 17580, 11759, 9760, 8024],
+  [848, 'Livigno La Vallaccia', 2660, 46.4773, 10.1887, 8027, 11760, 9761, 8028],
+  [1090, 'Valdisotto Bormio 2000', 2328, 46.4383, 10.4003, 22661, 22666, 22667, 22665],
+  [1230, 'San Giacomo Filippo Lago Truzzo', 2010, 46.3605, 9.3200, 9011, 11167, 11168, 9041],
+  [1343, 'Lanzada Passo Marinelli', 3032, 46.3498, 9.9152, 14221, 14217, 14216, 14205],
+  [1346, 'Campodolcino Alpe Motta', 1880, 46.4231, 9.3688, 14257, 14272, 14251, 14252],
+  [1889, 'Val Masino Merdarola', 2280, 46.2293, 9.5816, 17585, 17589, 17588, 17592],
+];
+const LOM_MISURE = 'https://www.dati.lombardia.it/resource/647i-nhxk.json';
+
+// Raggruppa le misure ARPA per stazione. `righe`: [{idsensore, data (ora solare UTC+1), valore, idoperatore}] dalla più recente.
+// Il vento ha due serie: idoperatore 1 = media, 3 = massimo (raffica); la temperatura e la neve solo la media.
+export function lombardiaStazioni(righe) {
+  const last = new Map(); // "sensore/operatore" -> prima riga (la più recente)
+  for (const r of Array.isArray(righe) ? righe : []) {
+    if (r.stato && r.stato !== 'VA') continue;
+    const k = `${r.idsensore}/${r.idoperatore}`;
+    if (!last.has(k)) last.set(k, r);
+  }
+  const get = (id, op) => (id == null ? null : last.get(`${id}/${op}`) || null);
+  const out = [];
+  for (const [id, nome, alt, lat, lon, sT, sV, sD, sN] of LOM) {
+    const t = get(sT, 1), v = get(sV, 1), vm = get(sV, 3), d = get(sD, 1), n = get(sN, 1);
+    const rec = [t, v, vm, d, n].filter(Boolean);
+    if (!rec.length) continue;
+    const data = rec.map((r) => r.data).sort().pop(); // "2026-12-10T07:10:00.000" ora solare
+    const ts = new Date(Date.parse(`${data.slice(0, 19)}Z`) - 3600000).toISOString(); // UTC+1 -> UTC
+    const kmh = (r) => (r && num(r.valore) != null ? Math.round(num(r.valore) * 36) / 10 : null);
+    const neve = n && num(n.valore) != null ? Math.max(0, num(n.valore)) : null;
+    out.push({
+      id: `lom-${id}`,
+      n: `${nome} (ARPA Lombardia)`,
+      alt,
+      lat,
+      lon,
+      ts,
+      t: t ? num(t.valore) : null,
+      avg: kmh(v),
+      gust: kmh(vm) ?? kmh(v),
+      gmax: null,
+      dir: d ? num(d.valore) : null,
+      snow: neve,
+      rain: null,
+    });
+  }
+  return out;
+}
+
+async function lombardiaTutte() {
+  const ids = LOM.flatMap((s) => s.slice(5).filter((x) => x != null));
+  const da = new Date(Date.now() + 3600000 - 4 * 3600000).toISOString().slice(0, 19); // ultime 4 ore, ora solare
+  const q = `${LOM_MISURE}?$where=${encodeURIComponent(`idsensore in(${ids.map((i) => `'${i}'`).join(',')}) AND data>'${da}'`)}&$order=${encodeURIComponent('data DESC')}&$limit=30000`;
+  try {
+    const r = await fetch(q, { cf: { cacheTtl: 120, cacheEverything: true } });
+    return r.ok ? lombardiaStazioni(await r.json()) : [];
+  } catch {
+    return [];
+  }
+}
+
 export default {
   async fetch(req) {
     const cors = { 'access-control-allow-origin': '*', 'access-control-allow-methods': 'GET', 'content-type': 'application/json; charset=utf-8' };
@@ -101,8 +208,8 @@ export default {
     try {
       const r = await fetch(SORGENTE, { cf: { cacheTtl: 60, cacheEverything: true }, headers: { accept: 'application/json' } });
       if (!r.ok) throw new Error(`sorgente ${r.status}`);
-      const [asti, slf] = [compatta(await r.json()), await slfTutte()];
-      const body = JSON.stringify({ updated: new Date().toISOString(), source: 'Dati Meteo Asti (CC BY 2.5 IT); SLF', stations: [...asti, ...slf] });
+      const [asti, slf, lom] = [compatta(await r.json()), ...(await Promise.all([slfTutte(), lombardiaTutte()]))];
+      const body = JSON.stringify({ updated: new Date().toISOString(), source: 'Dati Meteo Asti (CC BY 2.5 IT); SLF; ARPA Lombardia (CC BY 4.0)', stations: [...asti, ...slf, ...lom] });
       return new Response(body, { headers: { ...cors, 'cache-control': 'public, max-age=60' } });
     } catch (e) {
       return new Response(JSON.stringify({ error: String(e.message || e) }), { status: 502, headers: cors });

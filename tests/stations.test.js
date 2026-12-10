@@ -56,3 +56,19 @@ test('nearStations: senza ora di misura la stazione si scarta', () => {
   const l = [{ id: 'a', n: 'a', alt: 3000, lat: 45.934, lon: 7.7, ts: null }];
   assert.equal(nearStations(cervinia, l, NOW).length, 0);
 });
+
+import { lombardiaStazioni } from '../worker/stazioni.js';
+test('lombardiaStazioni: media e raffica, m/s -> km/h, ora solare -> UTC', () => {
+  // Mezzoldo Passo S. Marco: temperatura 4050, vento 11817 (1 = media, 3 = massimo), direzione 4055
+  const righe = [
+    { idsensore: '11817', data: '2026-12-10T06:20:00.000', valore: '14.00', idoperatore: '3', stato: 'VA' },
+    { idsensore: '11817', data: '2026-12-10T06:20:00.000', valore: '3.60', idoperatore: '1', stato: 'VA' },
+    { idsensore: '4050', data: '2026-12-10T06:20:00.000', valore: '1.90', idoperatore: '1', stato: 'VA' },
+    { idsensore: '4055', data: '2026-12-10T06:10:00.000', valore: '270', idoperatore: '1', stato: 'VA' },
+    { idsensore: '4050', data: '2026-12-10T06:10:00.000', valore: '1.80', idoperatore: '1', stato: 'VA' },
+  ];
+  const r = lombardiaStazioni(righe).find((s) => s.id === 'lom-146');
+  assert.deepEqual([r.t, r.avg, r.gust, r.dir, r.snow], [1.9, 13, 50.4, 270, null]);
+  assert.equal(r.ts, '2026-12-10T05:20:00.000Z');
+  assert.equal(lombardiaStazioni([]).length, 0);
+});
