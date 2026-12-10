@@ -338,6 +338,45 @@ const ADVICE_GROUPS = [
   ['no', 'Meglio di no', 'adv-no'],
 ];
 
+
+const GEOCODING = 'https://geocoding-api.open-meteo.com/v1/search';
+
+// Casa: serve solo a dare un piccolo vantaggio ai posti raggiungibili in circa 2 ore di macchina.
+function homeBlock() {
+  const home = state.prefs.home;
+  const hs = state.homeSearch;
+  const results = hs?.results?.length
+    ? `<ul class="home-results">${hs.results.map((r, i) => `<li><button type="button" class="home-pick" data-home-pick="${i}">${esc(r.name)}${r.admin1 ? `, ${esc(r.admin1)}` : ''}${r.country ? ` (${esc(r.country)})` : ''}</button></li>`).join('')}</ul>`
+    : hs?.message ? `<p class="muted small">${esc(hs.message)}</p>` : '';
+  return `<details class="home-block" data-open-key="adv|home" ${openDays.has('adv|home') || hs ? 'open' : ''}>
+    <summary>${home ? `Casa: <b>${esc(home.name)}</b> · cambia` : 'Imposta casa: i posti a meno di 2 ore salgono'}</summary>
+    <form class="home-form" data-home-form>
+      <input type="search" name="q" placeholder="Il tuo paese o città" autocomplete="off" aria-label="Il tuo paese o città">
+      <button type="submit" class="btn">Cerca</button>
+    </form>
+    <p class="home-actions"><button type="button" class="linkish" data-home-geo>Usa la mia posizione</button>${home ? ' · <button type="button" class="linkish" data-home-clear>Togli casa</button>' : ''}</p>
+    ${results}
+  </details>`;
+}
+
+function setHome(h) {
+  state.homeSearch = null;
+  setPrefs({ home: h });
+}
+
+async function searchHome(q) {
+  state.homeSearch = { message: 'Cerco…' };
+  render();
+  try {
+    const r = await fetch(`${GEOCODING}?name=${encodeURIComponent(q)}&count=5&language=it`);
+    const j = await r.json();
+    state.homeSearch = j.results?.length ? { results: j.results } : { message: 'Nessun risultato.' };
+  } catch {
+    state.homeSearch = { message: 'Non riesco a cercare: serve la rete.' };
+  }
+  render();
+}
+
 const ADVICE_REFRESH_MS = 3 * 60 * 60 * 1000;
 
 // Posti del consiglio: tutti i miei (anche solo visti) più i pallini della mappa.
@@ -383,7 +422,8 @@ function adviceEntries(a) {
 function renderAdvice() {
   ensureAdvice();
   const a = state.advice;
-  const advice = a?.data ? buildAdvice(adviceEntries(a)) : null;
+  const home = state.prefs.home || null;
+  const advice = a?.data ? buildAdvice(adviceEntries(a), home) : null;
   let body;
   if (!advice) {
     body = a?.error
@@ -419,7 +459,8 @@ function renderAdvice() {
     body = `${stale}${storm}
       <div class="adv-days" role="tablist" aria-label="Giorno">${tabs}</div>
       ${ADVICE_GROUPS.map(group).join('')}${none}
-      <p class="adv-note">Un consiglio sulla neve e sul meteo, non un via libera: leggi sempre il bollettino valanghe e valuta sul posto. Sono tutti i posti della mappa e quelli che hai aggiunto, a quota di metà. Previsione aggiornata ${timeAgo(a.data.fetchedAt)}.</p>`;
+      <p class="adv-note">Un consiglio sulla neve e sul meteo, non un via libera: leggi sempre il bollettino valanghe e valuta sul posto. Sono tutti i posti della mappa e quelli che hai aggiunto, a quota di metà. Previsione aggiornata ${timeAgo(a.data.fetchedAt)}.</p>
+      ${homeBlock()}`;
   }
   app.innerHTML = `<h1 class="page-title">Dove andare</h1>${body}`;
 }
@@ -1271,6 +1312,14 @@ app.addEventListener('keydown', (e) => {
   setTimeout(refocus, 0);
 });
 
+app.addEventListener('submit', (e) => {
+  const f = e.target.closest('[data-home-form]');
+  if (!f) return;
+  e.preventDefault();
+  const q = new FormData(f).get('q')?.toString().trim();
+  if (q) searchHome(q);
+});
+
 // Eventi delegati (i contenuti vengono ridisegnati a ogni cambio).
 app.addEventListener('click', (e) => {
   const inner = e.target.closest('.chart-inner');
@@ -1312,6 +1361,27 @@ app.addEventListener('click', (e) => {
   if (advDay) {
     state.adviceDay = Number(advDay.dataset.adviceDay);
     return render();
+  }
+  const hp = e.target.closest('[data-home-pick]');
+  if (hp) {
+    const r = state.homeSearch?.results?.[Number(hp.dataset.homePick)];
+    if (r) setHome({ name: r.name, lat: +r.latitude.toFixed(3), lon: +r.longitude.toFixed(3) });
+    return;
+  }
+  if (e.target.closest('[data-home-clear]')) return setHome(null);
+  if (e.target.closest('[data-home-geo]')) {
+    if (!navigator.geolocation) return;
+    state.homeSearch = { message: 'Cerco la tua posizione…' };
+    render();
+    navigator.geolocation.getCurrentPosition(
+      (pos) => setHome({ name: 'La mia posizione', lat: +pos.coords.latitude.toFixed(3), lon: +pos.coords.longitude.toFixed(3) }),
+      () => {
+        state.homeSearch = { message: 'Posizione non disponibile: cerca il tuo paese.' };
+        render();
+      },
+      { timeout: 8000 },
+    );
+    return;
   }
   const pin = e.target.closest('[data-advice-pin]');
   if (pin) {

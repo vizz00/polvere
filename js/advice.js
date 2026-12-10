@@ -6,9 +6,6 @@
 import { powderDays } from './powder.js';
 import { distKm, minutesAgo } from './stations.js';
 
-// Casa: Legnano. Serve solo per dare un piccolo vantaggio ai posti raggiungibili in circa 2 ore.
-export const HOME = { lat: 45.597, lon: 8.915 };
-
 export const ADVICE = {
   days: 3,
   stormMin: 5, // cm di neve in 3 giorni, mediana dei modelli: sotto non c'è "una perturbazione"
@@ -50,7 +47,7 @@ export function recentBase(past) {
 }
 
 /** Il giudizio di un posto per un giorno: { verdict: 'vai' | 'cautela' | 'no', score, reasons[] }. */
-export function judgeDay(entry, i) {
+export function judgeDay(entry, i, home = null) {
   const { summary, windows, elev } = entry;
   const d = summary.days[i];
   const w = windows?.[i];
@@ -118,7 +115,8 @@ export function judgeDay(entry, i) {
   }
 
   // Punteggio per ordinare dentro lo stesso gruppo: neve nuova, fondo, meno vento.
-  const near = entry.lat != null && km(HOME, entry) <= ADVICE.homeKm;
+  // Casa dell'utente (facoltativa): piccolo vantaggio ai posti raggiungibili in circa 2 ore.
+  const near = !!home && entry.lat != null && km(home, entry) <= ADVICE.homeKm;
   const score = (pw?.score ?? 0) + Math.min(sb ? sb.cm : base, 40) / 8 - (wind != null && wind >= ADVICE.windStrong ? 4 : 0) + (near ? ADVICE.homeBonus : 0) - (w.bulletinMax >= 3 ? ADVICE.gradeMalus : 0);
   return { id: entry.id, name: entry.name, elev, verdict, score, near, reasons: reasons.slice(0, 4), bulletinMax: w.bulletinMax ?? null };
 }
@@ -167,12 +165,12 @@ export function stormSummary(entries) {
 }
 
 /** Tutto il consiglio: perturbazione e, per ogni giorno, i posti in tre gruppi. */
-export function buildAdvice(entries) {
+export function buildAdvice(entries, home = null) {
   const usable = entries.filter((e) => e.summary?.days?.length && e.windows);
   if (!usable.length) return null;
   const days = [];
   for (let i = 0; i < ADVICE.days; i++) {
-    const items = usable.map((e) => judgeDay(e, i)).filter(Boolean);
+    const items = usable.map((e) => judgeDay(e, i, home)).filter(Boolean);
     if (!items.length) continue;
     const by = (v) => items.filter((x) => x.verdict === v).sort((a, b) => b.score - a.score);
     days.push({ index: i, date: usable[0].summary.days[i].date, vai: by('vai'), cautela: by('cautela'), no: by('no') });
