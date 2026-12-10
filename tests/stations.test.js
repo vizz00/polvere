@@ -26,6 +26,7 @@ test('nearStations: le 3 più alte vicine (ordinate dal basso), scarta lontane, 
     st('e', 2864, 45.91, 7.68, '2026-11-22 22:00:00'), // ferma
     st('f', 3300, 45.2, 7.0, '2026-12-09 17:50:00'), // lontana
     st('g', 1500, 45.93, 7.63, '2026-12-09 17:50:00'), // bassa
+    st('h', 2953, 45.9872, 7.7836, '2026-12-09 17:50:00'), // Gornergratsee: 12 km, altro versante
   ];
   assert.deepEqual(nearStations(cervinia, list, NOW).map((s) => s.id), ['d', 'c', 'b', 'a']);
 });

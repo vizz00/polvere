@@ -3,7 +3,7 @@
 // (Se STATIONS_URL è vuoto non si scarica nulla.)
 export const STATIONS_URL = 'https://crimson-fog-a5fa.riccardovizzolini0.workers.dev/';
 const SAMPLE_URL = '';
-const MAX_KM = 15;
+const MAX_KM = 9; // oltre si rischia di prendere l'altro versante (es. Gornergrat da Cervinia, 12 km)
 
 const rad = (d) => (d * Math.PI) / 180;
 export function distKm(a, b) {
