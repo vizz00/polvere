@@ -207,7 +207,7 @@ export function snowBars(series, opts = {}) {
   const t0 = 10;
   const x = (i) => PAD.l + (i / Math.max(1, n - 1)) * plotW;
   const y = (v) => bottom - (Math.min(v, top) / top) * (bottom - t0);
-  const bw = Math.max(3, (plotW / (n - 1)) * 3 - 2);
+  const bw = Math.max(3, (plotW / (n - 1)) * 3 * 0.6);
   let svg = '';
   let yax = '';
   for (let v = 0; v <= top + 1e-9; v += st) {
@@ -219,6 +219,8 @@ export function snowBars(series, opts = {}) {
     const cx = x(s.i + 1);
     if (s.hi - s.v > 0.05) svg += `<rect class="bar-hi" x="${cx - bw / 2}" y="${y(s.hi)}" width="${bw}" height="${bottom - y(s.hi)}"/>`;
     if (s.v > 0.05) svg += `<rect class="bar-snow" x="${cx - bw / 2}" y="${y(s.v)}" width="${bw}" height="${bottom - y(s.v)}"/>`;
+    // Valore scritto sopra la barra: sul telefono non serve toccare per leggerlo.
+    if (s.v >= 0.95) svg += `<text class="bar-v" x="${cx}" y="${y(Math.max(s.v, s.hi)) - 3}" text-anchor="middle">${Math.round(s.v)}</text>`;
   }
   // Totale del giorno in una pillola sotto la data.
   const days = {};
