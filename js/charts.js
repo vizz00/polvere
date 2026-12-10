@@ -192,13 +192,12 @@ export function snowBars(series, opts = {}) {
   const n = times.length;
   const src = opts.highlight && byModel[opts.highlight] ? byModel[opts.highlight] : median;
   const { Wd, plotW } = geometry(times);
-  const slots = [];
-  for (let i = 0; i < n; i++) {
-    if (Number(times[i].slice(11, 13)) % 3 !== 0) continue;
-    const sum = (arr) => [i, i + 1, i + 2].reduce((a, j) => a + (j < n ? arr[j] ?? 0 : 0), 0);
-    const hi = Math.max(0, ...Object.values(byModel).map((m) => sum(m.snow)));
-    slots.push({ i, v: sum(src.snow), hi });
-  }
+  // Ogni punto della serie è già una fascia di 3 ore (neve della fascia che parte da quell'ora).
+  const slots = times.map((_, i) => ({
+    i,
+    v: src.snow[i] ?? 0,
+    hi: Math.max(0, ...Object.values(byModel).map((m) => m.snow[i] ?? 0)),
+  }));
   const maxV = Math.max(0, ...slots.map((s) => s.v));
   let top = Math.max(4, maxV * 1.15);
   const st = top <= 8 ? 2 : top <= 20 ? 5 : top <= 40 ? 10 : 20;
@@ -207,7 +206,8 @@ export function snowBars(series, opts = {}) {
   const t0 = 10;
   const x = (i) => PAD.l + (i / Math.max(1, n - 1)) * plotW;
   const y = (v) => bottom - (Math.min(v, top) / top) * (bottom - t0);
-  const bw = Math.max(3, (plotW / (n - 1)) * 3 * 0.6);
+  const slotW = plotW / Math.max(1, n - 1);
+  const bw = Math.max(3, slotW * 0.6);
   let svg = '';
   let yax = '';
   for (let v = 0; v <= top + 1e-9; v += st) {
@@ -216,7 +216,7 @@ export function snowBars(series, opts = {}) {
   }
   svg += dayAxis(times, x, t0, bottom + 16);
   for (const s of slots) {
-    const cx = x(s.i + 1);
+    const cx = x(s.i) + slotW / 2;
     if (s.hi - s.v > 0.05) svg += `<rect class="bar-hi" x="${cx - bw / 2}" y="${y(s.hi)}" width="${bw}" height="${bottom - y(s.hi)}"/>`;
     if (s.v > 0.05) svg += `<rect class="bar-snow" x="${cx - bw / 2}" y="${y(s.v)}" width="${bw}" height="${bottom - y(s.v)}"/>`;
     // Valore scritto sopra la barra: sul telefono non serve toccare per leggerlo.
