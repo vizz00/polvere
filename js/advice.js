@@ -85,7 +85,7 @@ export function judgeDay(entry, i, home = null) {
     const q = pw?.label ? pw.label.toLowerCase() : '';
     const soft = pw?.ratio >= 12 ? ', leggera' : '';
     reasons.push(snow >= ADVICE.dayMin ? `+${cm(snow)} cm${q && q !== 'niente polvere' ? `, polvere ${q}${soft}` : ''}` : `polvere ${q}`);
-  } else if (!sb) reasons.push('niente neve nuova, fondo non misurato');
+  } else if (!sb) reasons.push('niente neve nuova, nessuna stazione vicina');
   if (sb) reasons.push(`fondo ${Math.round(sb.cm)} cm (${sb.name}, ${Math.round(sb.alt)} m)`);
 
   // Vento e temperatura.
@@ -109,14 +109,14 @@ export function judgeDay(entry, i, home = null) {
   const windTop = Math.max(0, ...span.map((x) => x?.wind?.speed ?? 0));
   const windSum = windTop >= ADVICE.windNo ? 'vento molto forte' : windTop >= ADVICE.windStrong ? 'vento forte' : windTop >= 20 ? 'vento moderato' : 'poco vento';
   const bulSum = w.bulletinMax != null ? `grado ${w.bulletinMax}` : 'senza bollettino';
-  const fmt = (a) => `${a[0]} · ${a[1]} → ${a[2]}`;
+  const fmt = (a) => `${a[0]}, ${a[1]}, ${a[2]}`;
   const plus = (a) => `${a[0]} + ${a[1]} + ${a[2]}`;
   const windWord = wind == null ? '' : wind >= ADVICE.windNo ? 'molto forte' : wind >= ADVICE.windStrong ? 'forte' : wind >= 20 ? 'moderato' : 'debole';
   const q = pw?.label && pw.score >= 4 ? `polvere ${pw.label.toLowerCase()}${pw.ratio >= 12 ? ', leggera' : ''}` : '';
   const facts = {
     snow: `${snow3} cm in 3 giorni (${plus(snows)})${q ? ` · ${q}` : ''}`,
     wind: `fino a ${Math.round(windTop)} km/h (${fmt(winds)})${windWord ? ` · oggi ${windWord}` : ''}`,
-    base: sb ? `${Math.round(sb.cm)} cm misurati (${sb.name}, ${Math.round(sb.alt)} m)` : 'non misurato: nessuna stazione vicina',
+    base: sb ? `${Math.round(sb.cm)} cm misurati (${sb.name}, ${Math.round(sb.alt)} m)` : 'nessuna stazione vicina',
     bulletin: w.bulletinMax != null ? `grado ${w.bulletinMax}${w.bulletinMax >= 4 ? ' (forte)' : w.bulletinMax === 3 ? ' (marcato)' : ''}` : 'non ancora uscito',
   };
 

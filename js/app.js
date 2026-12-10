@@ -473,7 +473,7 @@ function renderAdvice() {
     const stale = a.data.stale ? `<p class="status stale">Senza rete: dati di ${timeAgo(a.data.fetchedAt)}</p>` : '';
     body = `${stale}${storm}
       <div class="adv-days" role="tablist" aria-label="Giorno">${tabs}</div>
-      <p class="adv-legend">Neve e vento: due giorni prima · il giorno prima → il giorno scelto.</p>
+      <p class="adv-legend">Tra parentesi, neve e vento di: due giorni prima, il giorno prima, il giorno scelto.</p>
       ${ADVICE_GROUPS.map(group).join('')}${none}
       <p class="adv-note">Un consiglio sulla neve e sul meteo, non un via libera: leggi sempre il bollettino valanghe e valuta sul posto. Sono tutti i posti della mappa e quelli che hai aggiunto, a quota di metà. Previsione aggiornata ${timeAgo(a.data.fetchedAt)}.</p>
       ${homeBlock()}`;
