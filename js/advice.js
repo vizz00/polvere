@@ -202,9 +202,11 @@ export function judgeDay(entry, i, home = null) {
   const near = drive != null && drive <= ADVICE.driveNearMin;
   const homePts = near ? ADVICE.homeBonus : 0;
   // Fasce di viaggio: dentro lo stesso giudizio i posti si ordinano prima per fascia, poi per punteggio.
+  // Fasce di neve fresca (3 giorni): l'app è "polvere", chi ha poca neve nuova scende sotto gli altri.
+  const snowTier = snow3 >= 15 ? 0 : snow3 >= 5 ? 1 : 2;
   const band = drive == null || drive <= 120 ? 0 : drive <= 150 ? 1 : drive <= 180 ? 2 : 3;
   const score = (pw?.score ?? 0) + Math.min(oldBase ?? 0, ADVICE.baseCap) / ADVICE.baseStep - (thin ? ADVICE.thinMalus : 0) - (layered ? ADVICE.layerMalus : 0) + topAdj - (snowOnly ? ADVICE.snowMalus : 0) - (wind != null && wind >= ADVICE.windStrong ? 4 : 0) + homePts - (w.bulletinMax >= 3 ? ADVICE.gradeMalus : 0);
-  return { id: entry.id, name: entry.name, elev, verdict, score, near, band, reasons: reasons.slice(0, 4), flags: flags.slice(0, 3), facts, summary: { snow3, windWord: windSum, windStrong: windTop >= ADVICE.windStrong, bulletin: bulSum }, bulletinMax: w.bulletinMax ?? null };
+  return { id: entry.id, name: entry.name, elev, verdict, score, near, band, snowTier, reasons: reasons.slice(0, 4), flags: flags.slice(0, 3), facts, summary: { snow3, windWord: windSum, windStrong: windTop >= ADVICE.windStrong, bulletin: bulSum }, bulletinMax: w.bulletinMax ?? null };
 }
 
 /** La perturbazione in 2-4 frasi, dai posti dell'elenco (quota metà, mediana dei modelli). */
@@ -258,7 +260,7 @@ export function buildAdvice(entries, home = null) {
   for (let i = 0; i < ADVICE.days; i++) {
     const items = usable.map((e) => judgeDay(e, i, home)).filter(Boolean);
     if (!items.length) continue;
-    const by = (v) => items.filter((x) => x.verdict === v).sort((a, b) => a.band - b.band || b.score - a.score);
+    const by = (v) => items.filter((x) => x.verdict === v).sort((a, b) => a.snowTier - b.snowTier || a.band - b.band || b.score - a.score);
     days.push({ index: i, date: usable[0].summary.days[i].date, vai: by('vai'), cautela: by('cautela'), no: by('no') });
   }
   return { storm: stormSummary(usable), days };
