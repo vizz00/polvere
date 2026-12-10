@@ -246,9 +246,10 @@ export function snowBars(series, opts = {}) {
     if (t.slice(11, 13) === '12') days[d].mid = i;
   });
   for (const d of Object.values(days)) {
-    const cx = d.mid != null ? x(d.mid) : x((d.first + d.last) / 2);
+    let cx = d.mid != null ? x(d.mid) : x((d.first + d.last) / 2);
     const txt = d.sum < 0.5 ? '–' : `${Math.round(d.sum)} cm`;
     const w = txt.length * 7 + 14;
+    cx = Math.max(cx, PAD.l + w / 2);
     svg += `<rect class="pill${d.sum < 0.5 ? ' zero' : ''}"${d.sum >= 0.5 && opts.color ? ` style="fill:${opts.color(d.sum)}"` : ''} x="${cx - w / 2}" y="${bottom + 54}" width="${w}" height="20" rx="10"/><text class="pill-t" x="${cx}" y="${bottom + 68}" text-anchor="middle">${txt}</text>`;
   }
   return {
