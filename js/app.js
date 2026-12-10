@@ -2,7 +2,7 @@ import { PLACES, BANDS, REGIONS, externalLinks, webcamUrl, WEBCAM_ICON } from '.
 import { roseSvg } from './rose.js';
 import { MODELS, rangeText, roundCm, compass, totalRange } from './snow.js';
 import { loadAdviceForecast, loadForecast, loadDetail, loadSlr, cachedForecast, cachedBand, overviewBand } from './forecast.js';
-import { lineChart, precipStrip, scrollCharts, setChartWidth, chartHourAt } from './charts.js';
+import { snowBars, lineChart, precipStrip, scrollCharts, setChartWidth, chartHourAt, chartSlotAt } from './charts.js';
 import { powderDays } from './powder.js';
 import { powderRank } from './rank.js';
 import { loadPrefs, savePrefs } from './storage.js';
@@ -897,7 +897,7 @@ function favButton(place) {
 
 // step: distanza tra le righe dell'asse verticale (in base all'escursione); tick: testo con l'unità.
 const CHARTS = [
-  { id: 'snowTotal', help: "Quanta neve nuova si accumula da oggi in avanti alla quota scelta. Dove la linea sale sta nevicando; dove resta piatta no.", label: 'Neve totale', unit: 'cm', min: 0, minSpan: 10, step: (r) => (r <= 40 ? 5 : r <= 80 ? 10 : 20), tick: (v) => `${v}cm` },
+  { id: 'snowTotal', help: "Neve nuova alla quota scelta: una barra ogni 3 ore, sotto ogni giorno il totale. Barra piena = mediana dei modelli (o il modello scelto); barra chiara dietro = il modello più nevoso.", label: 'Neve', unit: 'cm', min: 0, minSpan: 10, step: (r) => (r <= 40 ? 5 : r <= 80 ? 10 : 20), tick: (v) => `${v}cm` },
   { id: 'wind', help: "Vento alla quota scelta (valle, metà o cima), con la direzione da cui arriva. In pianura è quello vicino al suolo.", label: 'Vento', unit: 'km/h', min: 0, minSpan: 40, bands: true, arrows: true, step: (r) => (r <= 80 ? 10 : 20) },
   { id: 'gust', help: "Le punte di vento vicino al suolo, più forti del vento medio. Contano per gli impianti e per stare in cresta o in vetta.", label: 'Raffiche', unit: 'km/h', min: 0, minSpan: 40, bands: true, step: (r) => (r <= 80 ? 10 : 20) },
   { id: 'temp', help: "Temperatura dell'aria alla quota scelta.", label: 'Temperatura', unit: '°C', ref: 0, step: (r) => (r <= 40 ? 5 : 10), tick: (v) => `${v}°` },
@@ -1012,8 +1012,8 @@ function showChartTip(inner, clientX) {
   const series = state.detail?.data?.series;
   if (!series) return;
   const r = inner.getBoundingClientRect();
-  const { i, frac } = chartHourAt(series.times, (clientX - r.left) / r.width);
   const cur = CHARTS.find((c) => c.id === state.prefs.chart) || CHARTS[0];
+  const { i, frac } = (cur.id === 'snowTotal' ? chartSlotAt : chartHourAt)(series.times, (clientX - r.left) / r.width);
   const hl = state.prefs.chartModel && series.byModel[state.prefs.chartModel] ? state.prefs.chartModel : '';
   const src = hl ? series.byModel[hl] : series.median;
   const t = series.times[i];
@@ -1022,9 +1022,9 @@ function showChartTip(inner, clientX) {
   const sn = src.snow[i] ?? 0;
   const rn = src.rain[i] ?? 0;
   const lines = [
-    `<b>${fmtVal(cur, src[cur.id][i])}</b>`,
-    !hl && vals.length > 1 ? `<span class="tip-range">modelli ${fmtVal(cur, Math.min(...vals)).replace(/\s?[^\d]+$/, '')}–${fmtVal(cur, Math.max(...vals))}</span>` : '',
-    sn > 0.05 ? `<span class="tip-snow">neve ${sn < 1 ? sn.toFixed(1).replace('.', ',') : Math.round(sn)} cm</span>` : '',
+    cur.id === 'snowTotal' ? `<b>${Math.round((src.snow[i] ?? 0) * 10) / 10} cm</b> <span class="tip-range">${t.slice(11, 13)}–${String((Number(t.slice(11, 13)) + 3) % 24).padStart(2, '0')} · da oggi ${fmtVal(cur, src.snowTotal[i])}</span>` : `<b>${fmtVal(cur, src[cur.id][i])}</b>`,
+    !hl && vals.length > 1 && cur.id !== 'snowTotal' ? `<span class="tip-range">modelli ${fmtVal(cur, Math.min(...vals)).replace(/\s?[^\d]+$/, '')}–${fmtVal(cur, Math.max(...vals))}</span>` : '',
+    sn > 0.05 && cur.id !== 'snowTotal' ? `<span class="tip-snow">neve ${sn < 1 ? sn.toFixed(1).replace('.', ',') : Math.round(sn)} cm</span>` : '',
     rn > 0.1 ? `<span class="tip-rain">pioggia ${rn < 1 ? rn.toFixed(1).replace('.', ',') : Math.round(rn)} mm</span>` : '',
     src.cloud?.[i] != null && cur.id !== 'cloud' ? `<span class="tip-cloud">nuvole ${Math.round(src.cloud[i])}%</span>` : '',
   ].filter(Boolean);
@@ -1067,7 +1067,7 @@ function chartBlock(place, band) {
   const hl = state.prefs.chartModel && series.byModel[state.prefs.chartModel] ? state.prefs.chartModel : '';
   const elev = d.data.elev;
   const ref = cur.ref === 'elev' ? { value: elev, label: `quota ${elev} m` } : cur.ref === 0 ? { value: 0, label: '0 °C' } : null;
-  const chart = lineChart(series, {
+  const chart = cur.id === 'snowTotal' ? snowBars(series, { highlight: hl, color: snowColor }) : lineChart(series, {
     key: cur.id,
     label: cur.label,
     min: cur.min,
@@ -1094,12 +1094,14 @@ function chartBlock(place, band) {
   return `<section class="charts">
     <div class="chips scroll" role="tablist" aria-label="Grafico" data-keep-scroll="chart-tabs">${tabs}</div>
     ${state.info.chart ? `<p class="chart-help">${esc(cur.help)}</p>` : ''}
-    <div class="chart-bar">${infoBtn('chart')}${pick}<span class="chart-legend"><span class="lg-med${hl ? ' lg-hl' : ''}"></span>${
+    <div class="chart-bar">${infoBtn('chart')}${pick}<span class="chart-legend"${cur.id === 'snowTotal' ? ' hidden' : ''}><span class="lg-med${hl ? ' lg-hl' : ''}"></span>${
       hl ? esc(MODELS.find((m) => m.id === hl).label) : 'mediana'
     } · <span class="lg-model"></span> singoli modelli</span></div>
-    ${scrollCharts(chart, precipStrip(series, { highlight: hl }))}
-    <p class="chart-foot"><span class="lg-snow"></span> neve <span class="lg-rain"></span> pioggia <span class="lg-cloud"></span> nuvole${
-      cur.id === 'snowTotal' && lastVal != null ? ` · <b>${roundCm(lastVal)} cm</b> in 10 giorni (${hl ? 'modello scelto' : 'mediana'})` : ''
+    ${scrollCharts(chart, cur.id === 'snowTotal' ? '' : precipStrip(series, { highlight: hl }))}
+    <p class="chart-foot">${
+      cur.id === 'snowTotal'
+        ? `<span class="lg-snow"></span> neve ogni 3 ore <span class="lg-hi"></span> modello più nevoso${lastVal != null ? ` · <b>${roundCm(lastVal)} cm</b> in 10 giorni (${hl ? 'modello scelto' : 'mediana'})` : ''}`
+        : '<span class="lg-snow"></span> neve <span class="lg-rain"></span> pioggia <span class="lg-cloud"></span> nuvole'
     }</p>
   </section>`;
 }

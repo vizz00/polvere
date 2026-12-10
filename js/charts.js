@@ -33,6 +33,14 @@ export function chartHourAt(times, frac) {
   const i = Math.max(0, Math.min(n - 1, Math.round(((frac * Wd - PAD.l) / plotW) * (n - 1))));
   return { i, frac: (PAD.l + (i / Math.max(1, n - 1)) * plotW) / Wd };
 }
+/** Come chartHourAt ma per le barre: la fascia sotto il dito e il suo centro. */
+export function chartSlotAt(times, frac) {
+  const { Wd, plotW } = geometry(times);
+  const n = times.length;
+  const slot = plotW / Math.max(1, n - 1);
+  const i = Math.max(0, Math.min(n - 1, Math.floor((frac * Wd - PAD.l) / slot)));
+  return { i, frac: (PAD.l + i * slot + slot / 2) / Wd };
+}
 const WEEK = ['D', 'L', 'M', 'M', 'G', 'V', 'S'];
 
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
@@ -60,14 +68,14 @@ function path(values, x, y) {
 
 // Righe verticali a mezzanotte, ore scritte ogni 3 in basso, righe leggere alle 6, 12 e 18,
 // etichette dei giorni a mezzogiorno sotto l'asse.
-function dayAxis(times, x, top, bottom, labels = true) {
+function dayAxis(times, x, top, bottom, labels = true, lineBottom = bottom) {
   let out = '';
   times.forEach((t, i) => {
     const hh = t.slice(11, 13);
-    if (hh === '00') out += `<line class="grid-day" x1="${x(i)}" x2="${x(i)}" y1="${top}" y2="${bottom}"/>`;
+    if (hh === '00') out += `<line class="grid-day" x1="${x(i)}" x2="${x(i)}" y1="${top}" y2="${lineBottom}"/>`;
     // Ore scritte ogni 3 (3, 6, 9…), righe leggere solo alle 6, 12 e 18.
     if (Number(hh) % 3 === 0) {
-      if (hh === '06' || hh === '12' || hh === '18') out += `<line class="grid-hour" x1="${x(i)}" x2="${x(i)}" y1="${top}" y2="${bottom}"/>`;
+      if (hh === '06' || hh === '12' || hh === '18') out += `<line class="grid-hour" x1="${x(i)}" x2="${x(i)}" y1="${top}" y2="${lineBottom}"/>`;
       if (labels) out += `<text class="ax-hour" x="${x(i)}" y="${bottom - 3}" text-anchor="middle">${Number(hh)}</text>`;
     }
     if (labels && hh === '12') {
@@ -176,6 +184,79 @@ export function lineChart(series, opts) {
     height: H,
     refLabel,
     plot: `<svg class="chart" viewBox="0 0 ${Wd} ${H}" role="img" aria-label="${esc(opts.label || '')}">${svg}</svg>`,
+    axis: `<svg class="chart chart-yax" viewBox="0 0 ${PAD.l} ${H}" aria-hidden="true">${yax}</svg>`,
+  };
+}
+
+
+/**
+ * Neve a barre (come WePowder): una barra ogni 3 ore con i cm di neve di quella fascia,
+ * sotto ogni giorno una pillola con il totale del giorno. Barra piena = mediana (o modello scelto);
+ * barra chiara dietro = il modello più nevoso.
+ */
+export function snowBars(series, opts = {}) {
+  const H = 244;
+  const { times, byModel, median } = series;
+  const n = times.length;
+  const src = opts.highlight && byModel[opts.highlight] ? byModel[opts.highlight] : median;
+  const { Wd, plotW } = geometry(times);
+  // Ogni punto della serie è già una fascia di 3 ore (neve della fascia che parte da quell'ora).
+  const slots = times.map((_, i) => ({
+    i,
+    v: src.snow[i] ?? 0,
+    hi: Math.max(0, ...Object.values(byModel).map((m) => m.snow[i] ?? 0)),
+  }));
+  const maxV = Math.max(0, ...slots.map((s) => s.v));
+  let top = Math.max(4, maxV * 1.15);
+  const st = top <= 8 ? 2 : top <= 20 ? 5 : top <= 40 ? 10 : 20;
+  top = Math.ceil(top / st) * st;
+  const bottom = H - 90;
+  const t0 = 10;
+  const x = (i) => PAD.l + (i / Math.max(1, n - 1)) * plotW;
+  const y = (v) => bottom - (Math.min(v, top) / top) * (bottom - t0);
+  const slotW = plotW / Math.max(1, n - 1);
+  const bw = Math.max(3, slotW * 0.6);
+  let svg = '';
+  let yax = '';
+  for (let v = 0; v <= top + 1e-9; v += st) {
+    svg += `<line class="grid" x1="${PAD.l}" x2="${Wd - PAD.r}" y1="${y(v)}" y2="${y(v)}"/>`;
+    yax += `<text class="ax-y" x="${PAD.l - 4}" y="${y(v) + 3}" text-anchor="end">${v}cm</text>`;
+  }
+  // Giorni alternati con lo sfondo più chiaro e riga di mezzanotte ben visibile, fino alle pillole.
+  const dayKeys = [...new Set(times.map((t) => t.slice(0, 10)))];
+  dayKeys.forEach((d, k) => {
+    const idx = times.map((t, i) => (t.startsWith(d) ? i : -1)).filter((i) => i >= 0);
+    const x1 = k === 0 ? PAD.l : x(idx[0]);
+    if (k > 0) svg += `<line class="day-sep" x1="${x1}" x2="${x1}" y1="${t0}" y2="${bottom}"/><line class="day-sep" x1="${x1}" x2="${x1}" y1="${bottom + 20}" y2="${bottom + 44}"/>`;
+  });
+  svg += dayAxis(times, x, t0, bottom + 16, true, bottom);
+  for (const s of slots) {
+    const cx = x(s.i) + slotW / 2;
+    if (s.hi - s.v > 0.05) svg += `<rect class="bar-hi" x="${cx - bw / 2}" y="${y(s.hi)}" width="${bw}" height="${bottom - y(s.hi)}"/>`;
+    if (s.v > 0.05) svg += `<rect class="bar-snow" x="${cx - bw / 2}" y="${y(s.v)}" width="${bw}" height="${bottom - y(s.v)}"/>`;
+    // Valore scritto sopra la barra: sul telefono non serve toccare per leggerlo.
+    if (s.v >= 0.95) svg += `<text class="bar-v" x="${cx}" y="${y(Math.max(s.v, s.hi)) - 3}" text-anchor="middle">${Math.round(s.v)}</text>`;
+  }
+  // Totale del giorno in una pillola sotto la data.
+  const days = {};
+  times.forEach((t, i) => {
+    const d = t.slice(0, 10);
+    (days[d] ||= { sum: 0, mid: null, first: i, last: i }).sum += src.snow[i] ?? 0;
+    days[d].last = i;
+    if (t.slice(11, 13) === '12') days[d].mid = i;
+  });
+  for (const d of Object.values(days)) {
+    let cx = d.mid != null ? x(d.mid) : x((d.first + d.last) / 2);
+    const txt = d.sum < 0.5 ? '–' : `${Math.round(d.sum)} cm`;
+    const w = txt.length * 7 + 14;
+    cx = Math.max(cx, PAD.l + w / 2);
+    svg += `<rect class="pill${d.sum < 0.5 ? ' zero' : ''}"${d.sum >= 0.5 && opts.color ? ` style="fill:${opts.color(d.sum)}"` : ''} x="${cx - w / 2}" y="${bottom + 54}" width="${w}" height="20" rx="10"/><text class="pill-t" x="${cx}" y="${bottom + 68}" text-anchor="middle">${txt}</text>`;
+  }
+  return {
+    width: Wd,
+    height: H,
+    refLabel: '',
+    plot: `<svg class="chart" viewBox="0 0 ${Wd} ${H}" role="img" aria-label="Neve ogni 3 ore e totale del giorno">${svg}</svg>`,
     axis: `<svg class="chart chart-yax" viewBox="0 0 ${PAD.l} ${H}" aria-hidden="true">${yax}</svg>`,
   };
 }
