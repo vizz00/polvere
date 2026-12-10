@@ -82,7 +82,7 @@ const longDay = (iso) => new Date(`${iso}T12:00:00`).toLocaleDateString('it-IT',
 
 // Una cartina AINEVA per volta: si sceglie la regione e il giorno (si cambia con i tasti, vedi app.js).
 function ainevaMaps(ov) {
-  const regs = ov.regions.filter((r) => isAineva(r.code));
+  const regs = ov.regions.filter((r) => isAineva(r.code) || r.code === 'CH');
   if (!regs.length) return '';
   const days = [['today', 'Oggi', ov.day], ...(ov.tomorrow ? [['tomorrow', 'Domani', ov.tomorrow]] : [])];
   const seg = (group, label, items) =>
@@ -92,11 +92,13 @@ function ainevaMaps(ov) {
   const figs = regs
     .flatMap((r) =>
       days.flatMap(([d, , day]) =>
-        (r.split ? [['am', 'mattino'], ['pm', 'pomeriggio']] : [['fd', '']]).map(([period, label]) => ({ r, d, day, period, label })),
+        (r.code === 'CH' ? [['ch', '']] : r.split ? [['am', 'mattino'], ['pm', 'pomeriggio']] : [['fd', '']]).map(([period, label]) => ({ r, d, day, period, label })),
       ),
     )
     .map(
-      ({ r, d, day, period, label }) => `<figure class="aval-map" data-aval-r="${esc(r.code)}" data-aval-d="${d}" ${r.code === regs[0].code && d === 'today' ? '' : 'hidden'}>
+      ({ r, d, day, period, label }) => period === 'ch'
+        ? `<figure class="aval-map aval-ch" data-aval-r="CH" data-aval-d="${d}" hidden><p class="muted">Per la Svizzera l'SLF pubblica la cartina sul suo sito.</p><p class="links-row"><a class="btn ghost" href="${esc(r.url)}" target="_blank" rel="noopener">Cartina e bollettino SLF ↗</a></p></figure>`
+        : `<figure class="aval-map" data-aval-r="${esc(r.code)}" data-aval-d="${d}" ${r.code === regs[0].code && d === 'today' ? '' : 'hidden'}>
         <a href="${esc(ainevaMapUrl(day, r.code, period, 'jpg'))}" target="_blank" rel="noopener">
           <img src="${esc(ainevaMapUrl(day, r.code, period))}" alt="Cartina AINEVA, ${esc(r.name)}${label ? `, ${label}` : ''}, ${esc(longDay(day))}" loading="lazy"
             onerror="this.closest('figure').classList.add('missing')">
