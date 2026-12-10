@@ -1,7 +1,7 @@
 import { PLACES, BANDS, REGIONS, externalLinks, webcamUrl, WEBCAM_ICON } from './places.js';
 import { roseSvg } from './rose.js';
 import { MODELS, rangeText, roundCm, compass, totalRange } from './snow.js';
-import { loadForecast, loadDetail, loadSlr, cachedForecast, cachedBand, overviewBand } from './forecast.js';
+import { loadAdviceForecast, loadForecast, loadDetail, loadSlr, cachedForecast, cachedBand, overviewBand } from './forecast.js';
 import { lineChart, precipStrip, scrollCharts, setChartWidth, chartHourAt } from './charts.js';
 import { powderDays } from './powder.js';
 import { powderRank } from './rank.js';
@@ -13,6 +13,10 @@ import { loadAvalanche, romeDate } from './avalanche.js';
 import { avalPlaceBlock, avalPage } from './avalanche-view.js';
 import { evaluateWindows, statusLabel, SECTORS, RULES } from './window.js';
 import { renderSeason } from './season-view.js';
+import { buildAdvice, dayLabel, advicePlaces, stationBase } from './advice.js';
+import { PRESETS } from './presets.js';
+import { slug } from './geo.js';
+import { savePlace } from './myplaces.js';
 import { loadStations, nearStations, minutesAgo } from './stations.js';
 import { exportLink, readCode, mergeImport, transferPage } from './transfer.js';
 
@@ -324,6 +328,157 @@ function toggleAspect(placeId, aspect) {
   const cur = placeAspects(placeId);
   const next = cur.includes(aspect) ? cur.filter((a) => a !== aspect) : [...cur, aspect];
   setPrefs({ aspects: { ...(state.prefs.aspects || {}), [placeId]: SECTORS.filter((a) => next.includes(a)) } });
+}
+
+// ---------- consiglio: dove andare ----------
+
+const advCm = (v) => Math.round(v);
+
+const ADVICE_GROUPS = [
+  ['vai', 'Vai qui', 'adv-vai'],
+  ['cautela', 'Con cautela', 'adv-cautela'],
+  ['no', 'Meglio di no', 'adv-no'],
+];
+
+
+const GEOCODING = 'https://geocoding-api.open-meteo.com/v1/search';
+
+// Casa: serve solo a dare un piccolo vantaggio ai posti raggiungibili in circa 2 ore di macchina.
+function homeBlock() {
+  const home = state.prefs.home;
+  const hs = state.homeSearch;
+  const results = hs?.results?.length
+    ? `<ul class="home-results">${hs.results.map((r, i) => `<li><button type="button" class="home-pick" data-home-pick="${i}">${esc(r.name)}${r.admin1 ? `, ${esc(r.admin1)}` : ''}${r.country ? ` (${esc(r.country)})` : ''}</button></li>`).join('')}</ul>`
+    : hs?.message ? `<p class="muted small">${esc(hs.message)}</p>` : '';
+  return `<details class="home-block" data-open-key="adv|home" ${openDays.has('adv|home') || hs ? 'open' : ''}>
+    <summary>${home ? `Casa: <b>${esc(home.name)}</b> · cambia` : 'Imposta casa: i posti a meno di 2 ore salgono'}</summary>
+    <form class="home-form" data-home-form>
+      <input type="search" name="q" placeholder="Il tuo paese o città" autocomplete="off" aria-label="Il tuo paese o città">
+      <button type="submit" class="btn">Cerca</button>
+    </form>
+    <p class="home-actions"><button type="button" class="linkish" data-home-geo>Usa la mia posizione</button>${home ? ' · <button type="button" class="linkish" data-home-clear>Togli casa</button>' : ''}</p>
+    ${results}
+  </details>`;
+}
+
+function setHome(h) {
+  state.homeSearch = null;
+  setPrefs({ home: h });
+}
+
+async function searchHome(q) {
+  state.homeSearch = { message: 'Cerco…' };
+  render();
+  try {
+    const r = await fetch(`${GEOCODING}?name=${encodeURIComponent(q)}&count=5&language=it`);
+    const j = await r.json();
+    state.homeSearch = j.results?.length ? { results: j.results } : { message: 'Nessun risultato.' };
+  } catch {
+    state.homeSearch = { message: 'Non riesco a cercare: serve la rete.' };
+  }
+  render();
+}
+
+const ADVICE_REFRESH_MS = 3 * 60 * 60 * 1000;
+
+// Posti del consiglio: tutti i miei (anche solo visti) più i pallini della mappa.
+const advicePlaceList = () => advicePlaces(PLACES, PRESETS, slug);
+
+async function ensureAdvice(force = false) {
+  const places = advicePlaceList();
+  const key = places.map((p) => p.id).join(',');
+  const a = state.advice;
+  if (a?.loading) return;
+  if (!force && a?.error && a.key === key) return; // dopo un errore si riprova solo col tasto
+  if (!force && a?.key === key && a.data && Date.now() - a.at < ADVICE_REFRESH_MS) return;
+  state.advice = { ...(a || {}), key, loading: true, error: null };
+  render();
+  try {
+    const [data, aval, st] = await Promise.all([
+      loadAdviceForecast(places, { force }),
+      loadAvalanche(places, { force, store: 'mm.avalanche-advice.v1' }).catch(() => null),
+      loadStations().catch(() => null), // senza stazioni resta la stima dalla neve recente
+    ]);
+    state.advice = { key, loading: false, error: null, data, aval, stations: st?.stations || null, places, at: Date.now() };
+  } catch (err) {
+    console.error(err);
+    state.advice = { ...(state.advice || {}), key, loading: false, error: 'Non riesco a scaricare le previsioni.' };
+  }
+  render();
+}
+
+function adviceEntries(a) {
+  const aval = a.aval;
+  return a.places
+    .map((p) => {
+      const band = overviewBand(p);
+      const summary = a.data?.byPlace?.[p.id];
+      if (!summary) return null;
+      const entry = aval?.byPlace?.[p.id];
+      const bulletinFor = (date) => (!entry ? null : date === aval.today ? entry.today : date === aval.tomorrow ? entry.tomorrow : null);
+      return { id: p.id, name: p.name, lat: p.lat, lon: p.lon, elev: p.elevations[band], preset: !!p.preset, summary, stationBase: stationBase(p, a.stations, p.elevations[band]), windows: evaluateWindows(summary, p.elevations[band], { bulletinFor }) };
+    })
+    .filter(Boolean);
+}
+
+function renderAdvice() {
+  ensureAdvice();
+  const a = state.advice;
+  const home = state.prefs.home || null;
+  const advice = a?.data ? buildAdvice(adviceEntries(a), home) : null;
+  let body;
+  if (!advice) {
+    body = a?.error
+      ? `<div class="notice error"><p>${esc(a.error)}</p><button type="button" class="btn" data-advice-retry>Riprova</button></div>`
+      : `<p class="loading">Scarico le previsioni di tutti i posti…</p>`;
+  } else {
+    const sel = Math.min(state.adviceDay ?? 0, advice.days.length - 1);
+    const day = advice.days[sel];
+    const storm = advice.storm
+      ? `<section class="adv-storm"><h2>${esc(advice.storm.headline)}</h2>${advice.storm.lines.map((l) => `<p>${esc(l)}</p>`).join('')}</section>`
+      : '';
+    const tabs = advice.days
+      .map((d, i) => `<button type="button" role="tab" class="adv-day" data-advice-day="${i}" aria-selected="${i === sel}">${esc(dayLabel(d.date, i))}</button>`)
+      .join('');
+    const SHOW = { vai: 8, cautela: 5, no: 0 }; // il resto sta dietro "Altri"
+    const item = (x) => {
+      const sm = x.summary;
+      const rows = [['Neve', x.facts.snow], ['Vento', x.facts.wind], ['Raffiche', x.facts.gust], ['Fondo', x.facts.base], ['Bollettino', x.facts.bulletin]]
+        .map(([k, v]) => `<span class="adv-k">${k}</span><span class="adv-v">${esc(v)}</span>`)
+        .join('');
+      const flags = x.flags.length ? `<span class="adv-flags">${x.flags.map((f) => `<span class="adv-flag">${esc(f)}</span>`).join('')}</span>` : '';
+      const open = x.preset
+        ? `<a class="adv-open" href="#/consiglio" data-advice-pin="${esc(x.id)}">Apri il posto ›</a>`
+        : `<a class="adv-open" href="#/posto/${esc(x.id)}?giorno=${day.date}">Apri il posto ›</a>`;
+      const k = `adv|item|${day.date}|${x.id}`;
+      return `<li><details class="adv-item" data-open-key="${k}" ${openDays.has(k) ? 'open' : ''}>
+        <summary><span class="adv-name">${esc(x.name)}${x.near ? ' <span class="adv-near" title="Circa 2 ore di macchina o meno da casa">vicino</span>' : ''}</span>
+          <span class="adv-sum">${advCm(sm.snow3)} cm in 3 giorni · <span class="${sm.windStrong ? 'hot' : ''}">${esc(sm.windWord)}</span> · ${esc(sm.bulletin)}</span>
+          <svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></summary>
+        <div class="adv-body"><span class="adv-facts">${rows}</span>${flags}${open}</div>
+      </details></li>`;
+    };
+    const group = ([key, title, cls]) => {
+      const list = day[key];
+      if (!list.length) return '';
+      const head = list.slice(0, SHOW[key]);
+      const rest = list.slice(SHOW[key]);
+      const k = `adv|${key}|${day.date}`;
+      const more = rest.length
+        ? `<details class="adv-more" data-open-key="${k}" ${openDays.has(k) ? 'open' : ''}><summary>${head.length ? `Altri ${rest.length}` : `Vedi i ${rest.length} posti`}</summary><ul>${rest.map(item).join('')}</ul></details>`
+        : '';
+      return `<section class="adv-group ${cls}"><h3>${title} <span class="adv-count">${list.length}</span></h3>${head.length ? `<ul>${head.map(item).join('')}</ul>` : ''}${more}</section>`;
+    };
+    const none = !day.vai.length && !day.cautela.length ? '<p class="adv-none">Per questo giorno nessun posto è consigliabile.</p>' : '';
+    const stale = a.data.stale ? `<p class="status stale">Senza rete: dati di ${timeAgo(a.data.fetchedAt)}</p>` : '';
+    body = `${stale}${storm}
+      <div class="adv-days" role="tablist" aria-label="Giorno">${tabs}</div>
+      <p class="adv-legend">Tra parentesi, neve e vento di: due giorni prima, il giorno prima, il giorno scelto.</p>
+      ${ADVICE_GROUPS.map(group).join('')}${none}
+      <p class="adv-note">Un consiglio sulla neve e sul meteo, non un via libera: leggi sempre il bollettino valanghe e valuta sul posto. Sono tutti i posti della mappa e quelli che hai aggiunto, a quota di metà. Previsione aggiornata ${timeAgo(a.data.fetchedAt)}.</p>
+      ${homeBlock()}`;
+  }
+  app.innerHTML = `<h1 class="page-title">Dove andare</h1>${body}`;
 }
 
 // ---------- caricamento dati ----------
@@ -1140,6 +1295,8 @@ function renderRoute() {
       return renderAvalanche(r.params);
     case 'trasferisci':
       return renderTransfer(r.params);
+    case 'consiglio':
+      return renderAdvice();
     case 'stagione':
       return renderSeason(app, r.params, { places: myPlaces(), prefs: state.prefs, rerender: render });
     default:
@@ -1169,6 +1326,14 @@ app.addEventListener('keydown', (e) => {
     if (++tries < 20) setTimeout(refocus, 50);
   };
   setTimeout(refocus, 0);
+});
+
+app.addEventListener('submit', (e) => {
+  const f = e.target.closest('[data-home-form]');
+  if (!f) return;
+  e.preventDefault();
+  const q = new FormData(f).get('q')?.toString().trim();
+  if (q) searchHome(q);
 });
 
 // Eventi delegati (i contenuti vengono ridisegnati a ogni cambio).
@@ -1208,6 +1373,42 @@ app.addEventListener('click', (e) => {
   if (fav) return toggleFav(fav.dataset.fav);
   const asp = e.target.closest('[data-aspect]');
   if (asp) return toggleAspect(asp.dataset.placeAspect, asp.dataset.aspect);
+  const advDay = e.target.closest('[data-advice-day]');
+  if (advDay) {
+    state.adviceDay = Number(advDay.dataset.adviceDay);
+    return render();
+  }
+  const hp = e.target.closest('[data-home-pick]');
+  if (hp) {
+    const r = state.homeSearch?.results?.[Number(hp.dataset.homePick)];
+    if (r) setHome({ name: r.name, lat: +r.latitude.toFixed(3), lon: +r.longitude.toFixed(3) });
+    return;
+  }
+  if (e.target.closest('[data-home-clear]')) return setHome(null);
+  if (e.target.closest('[data-home-geo]')) {
+    if (!navigator.geolocation) return;
+    state.homeSearch = { message: 'Cerco la tua posizione…' };
+    render();
+    navigator.geolocation.getCurrentPosition(
+      (pos) => setHome({ name: 'La mia posizione', lat: +pos.coords.latitude.toFixed(3), lon: +pos.coords.longitude.toFixed(3) }),
+      () => {
+        state.homeSearch = { message: 'Posizione non disponibile: cerca il tuo paese.' };
+        render();
+      },
+      { timeout: 8000 },
+    );
+    return;
+  }
+  const pin = e.target.closest('[data-advice-pin]');
+  if (pin) {
+    e.preventDefault();
+    const p = state.advice?.places?.find((x) => x.id === pin.dataset.advicePin);
+    if (!p) return;
+    const el = p.elevations;
+    const place = savePlace({ name: p.name, lat: p.lat, lon: p.lon, region: p.region, elevations: { ...el }, single: el.cima - el.valle < 300, temp: true });
+    return placeSaved(place);
+  }
+  if (e.target.closest('[data-advice-retry]')) return ensureAdvice(true);
   if (e.target.closest('[data-retry]')) return refresh(true);
   if (e.target.closest('[data-retry-detail]')) {
     const p = placeById(route().id);
@@ -1232,7 +1433,7 @@ app.addEventListener('change', (e) => {
 });
 
 // Da quale scheda si è arrivati al posto, per il link "indietro".
-const BACK_LABEL = { panoramica: 'Località', valanghe: 'Valanghe', radar: 'Radar', stagione: 'Stagione' };
+const BACK_LABEL = { panoramica: 'Località', valanghe: 'Valanghe', radar: 'Radar', stagione: 'Stagione', consiglio: 'Dove andare' };
 let prevHash = location.hash;
 window.addEventListener('hashchange', () => {
   state.menu = false;
