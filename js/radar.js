@@ -4,23 +4,23 @@
 
 const CENTER = [45.92, 7.75]; // tra Cervino e Monte Rosa, se non ci sono preferiti
 const ZOOM = 9;
-const LAYER_KEY = 'mm-forecast-layer';
+const LAYER_KEY = 'mm-forecast-layer-v2'; // v2: si apre sempre su Neve fresca
 
 // Ogni strato: come lo chiede Windy e la spiegazione breve. I colori sono nella barra di Windy sulla mappa.
 const LAYERS = [
-  {
-    id: 'rain',
-    label: 'Pioggia/neve',
-    overlay: 'rain',
-    level: 'surface',
-    text: 'Precipitazione prevista ora per ora. I fiocchi sono neve, le gocce pioggia.',
-  },
   {
     id: 'snow',
     label: 'Neve fresca',
     overlay: 'snowAccu',
     level: 'surface',
     text: 'Neve nuova che si accumula nel periodo scelto in basso sulla mappa.',
+  },
+  {
+    id: 'rain',
+    label: 'Pioggia/neve',
+    overlay: 'rain',
+    level: 'surface',
+    text: 'Precipitazione prevista ora per ora. I fiocchi sono neve, le gocce pioggia.',
   },
   {
     id: 'wind',
@@ -38,11 +38,11 @@ const LAYERS = [
   },
   {
     id: 'radar',
-    label: 'Radar',
+    label: 'Adesso',
     overlay: 'radar',
     product: 'radar',
     level: 'surface',
-    text: 'Precipitazione misurata dai radar nelle ultime ore: cosa sta cadendo adesso, non la previsione. Nelle valli le montagne possono nascondere le precipitazioni basse.',
+    text: 'Quello che sta cadendo adesso e nelle ultime 2 ore, misurato dai radar (non è una previsione). Utile per capire se sta nevicando o piovendo ora. Nelle valli le montagne possono nascondere le precipitazioni basse.',
   },
 ];
 
@@ -111,11 +111,11 @@ export function mountRadar(container, { places }) {
   unmountRadar();
   container.innerHTML = template();
   const root = container.querySelector('.radar');
-  const saved = readPref(LAYER_KEY, 'rain');
+  const saved = readPref(LAYER_KEY, 'snow');
   s = {
     root,
     center: centerFor(places),
-    layer: LAYERS.some((l) => l.id === saved) ? saved : 'rain',
+    layer: LAYERS.some((l) => l.id === saved) ? saved : 'snow',
   };
   root.querySelectorAll('[data-forecast-layer]').forEach((b) =>
     b.addEventListener('click', () => setLayer(b.dataset.forecastLayer))

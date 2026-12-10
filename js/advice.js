@@ -1,0 +1,255 @@
+// "Consiglio": la perturbazione in poche righe e, per ognuno dei prossimi 3 giorni,
+// dove andare e dove no tra i posti dell'elenco. Solo regole fisse (nessuna rete, nessun costo).
+//
+// Il bollettino valanghe ha l'ultima parola: un posto in pericolo (✕, grado 4-5) non viene mai consigliato;
+// con attenzione (▲, es. grado 3) al massimo "con cautela". Il testo non dice mai "sicuro".
+import { powderDays } from './powder.js';
+import { distKm, minutesAgo } from './stations.js';
+
+export const ADVICE = {
+  days: 3,
+  stormMin: 5, // cm di neve in 3 giorni, mediana dei modelli: sotto non c'è "una perturbazione"
+  dayMin: 3, // cm in un giorno per dirlo giorno di neve
+  baseDays: 7, // giorni passati considerati per il fondo
+  baseOk: 30, // cm negli ultimi 7 giorni: fondo buono
+  baseLow: 10, // sotto questo: fondo scarso (stima dalla neve recente)
+  stationNo: 5, // cm al suolo misurati: sotto, meglio di no (quasi niente neve)
+  stationOk: 10, // cm al suolo misurati: sotto, al massimo con cautela (10 cm alla partenza di una gita vanno bene)
+  stationBelow: 300, // m: stazione più bassa del posto di così: il fondo in alto è più grosso, mai "no" per il fondo
+  windNo: 60, // km/h alla quota del posto: oltre, meglio di no (impianti chiusi, creste impraticabili)
+  gustNo: 90, // km/h di raffica
+  stationKm: 9, // stazione più lontana di così: altro versante
+  freshLifts: 10, // polvere (cm) che alza di un gradino un fondo scarso
+  windStrong: 40, // km/h alla quota del posto
+  homeKm: 100, // km in linea d'aria da casa: sotto, circa 2 ore di macchina
+  homeBonus: 3, // punti in più per chi è vicino a casa
+  gradeMalus: 3, // punti in meno con bollettino grado 3
+  uncertain: 2.5, // massimo/mediana dei modelli oltre cui diciamo che non sono d'accordo
+};
+
+const median = (xs) => {
+  const v = xs.filter((x) => x != null).sort((a, b) => a - b);
+  if (!v.length) return null;
+  const m = Math.floor(v.length / 2);
+  return v.length % 2 ? v[m] : (v[m - 1] + v[m]) / 2;
+};
+const sum = (xs) => xs.reduce((a, b) => a + (b || 0), 0);
+const cm = (x) => (x < 10 ? Math.round(x) : Math.round(x / 5) * 5);
+const WEEKDAY = ['domenica', 'lunedì', 'martedì', 'mercoledì', 'giovedì', 'venerdì', 'sabato'];
+export const weekdayName = (iso) => WEEKDAY[new Date(`${iso}T12:00:00Z`).getUTCDay()];
+export const dayLabel = (iso, i) => (i === 0 ? 'oggi' : i === 1 ? 'domani' : i === 2 ? 'dopodomani' : weekdayName(iso));
+
+const snowOf = (day) => day?.snow?.median ?? 0;
+
+/** Neve caduta negli ultimi giorni passati (cm, mediana dei modelli): tutto quello che sappiamo del fondo. */
+export function recentBase(past) {
+  return sum((past || []).slice(-ADVICE.baseDays).map(snowOf));
+}
+
+/** Il giudizio di un posto per un giorno: { verdict: 'vai' | 'cautela' | 'no', score, reasons[] }. */
+export function judgeDay(entry, i, home = null) {
+  const { summary, windows, elev } = entry;
+  const d = summary.days[i];
+  const w = windows?.[i];
+  if (!d || !w || w.status === 'nd') return null;
+  const past = summary.past || [];
+  const pw = powderDays([...past, ...summary.days], elev, past.length)[i];
+  const base = recentBase(past);
+  const sb = entry.stationBase || null; // { cm, name, alt }: neve misurata al suolo
+  const snow = snowOf(d);
+  const wind = d.wind?.speed ?? null;
+  const reasons = [];
+  const flags = []; // avvisi (pericolo, vento, caldo...) da mostrare a parte
+  const flag = (t) => {
+    reasons.push(t);
+    flags.push(t);
+  };
+
+  // Pericolo: bollettino e segnali (js/window.js).
+  const critical = w.signals.find((s) => s.id === 'critical' && s.level !== 'info');
+  if (w.status === 'chiusa') {
+    if (w.bulletinMax >= 4) flag(`pericolo valanghe ${w.bulletinMax} (forte)`);
+    else if (w.signals.some((s) => s.id === 'rain')) flag('pioggia sulla neve');
+    else if (critical) flag('troppa neve fresca insieme');
+    else if (w.signals.some((s) => s.id === 'noRefreeze')) flag('notte sopra 0 °C, neve molle');
+    else flag('segnali di pericolo');
+  } else {
+    if (w.bulletinMax >= 3) flag(`pericolo valanghe ${w.bulletinMax} (marcato)`);
+    if (critical) flag('molta neve fresca: attenzione');
+    if (w.signals.some((s) => s.id === 'windSlab' && s.level === 'avviso')) flag('accumuli di neve ventata');
+    if (w.signals.some((s) => s.id === 'firstSun')) flag('primo sole dopo la nevicata');
+  }
+
+  // Neve.
+  if (pw?.score >= 4 || snow >= ADVICE.dayMin) {
+    const q = pw?.label ? pw.label.toLowerCase() : '';
+    const soft = pw?.ratio >= 12 ? ', leggera' : '';
+    reasons.push(snow >= ADVICE.dayMin ? `+${cm(snow)} cm${q && q !== 'niente polvere' ? `, polvere ${q}${soft}` : ''}` : `polvere ${q}`);
+  } else if (!sb) reasons.push('niente neve nuova, nessuna stazione vicina');
+  if (sb) reasons.push(`fondo ${Math.round(sb.cm)} cm (${sb.name}, ${Math.round(sb.alt)} m)`);
+
+  // Vento e temperatura.
+  if (wind != null && wind >= ADVICE.windStrong) flag(`vento forte in quota (${Math.round(wind)} km/h)`);
+  else if (wind != null && wind < 20 && snow >= ADVICE.dayMin) reasons.push('vento debole');
+  if (d.freezingMax != null && d.freezingMax > elev + 200) flag('zero termico sopra la quota');
+  else if (d.tMax != null && d.tMax > 1 && w.status !== 'chiusa') flag('caldo, neve che si appesantisce');
+  else if (d.tMax != null && d.tMax < -8) flag('molto freddo');
+  if (w.noBulletin && w.status !== 'chiusa') reasons.push('senza bollettino');
+
+
+  // Retrospettiva: i due giorni prima e il giorno stesso, in fila (neve e vento).
+  const all = [...past, ...summary.days];
+  const at = past.length + i;
+  const span = [at - 2, at - 1, at].map((k) => all[k]);
+  const series = (get, round) => span.map((x) => (x == null || get(x) == null ? '–' : round(get(x))));
+  const snows = series(snowOf, (v) => String(Math.round(v)));
+  const winds = series((x) => x.wind?.speed, (v) => String(Math.round(v)));
+  // Riassunto per la scheda chiusa: neve dei 3 giorni, se ha fatto tanto vento (il peggiore dei 3), bollettino.
+  const snow3 = sum(span.map((x) => (x ? Math.round(snowOf(x)) : 0)));
+  const windTop = Math.max(0, ...span.map((x) => x?.wind?.speed ?? 0));
+  const windSum = windTop >= ADVICE.windNo ? 'vento molto forte' : windTop >= ADVICE.windStrong ? 'vento forte' : windTop >= 20 ? 'vento moderato' : 'poco vento';
+  const bulSum = w.bulletinMax != null ? `grado ${w.bulletinMax}` : 'senza bollettino';
+  const gusts = series((x) => x.gustMax, (v) => String(Math.round(v)));
+  const gustTop = Math.max(0, ...span.map((x) => x?.gustMax ?? 0));
+  const fmt = (a) => `${a[0]}, ${a[1]}, ${a[2]}`;
+  const plus = (a) => `${a[0]} + ${a[1]} + ${a[2]}`;
+  const windWord = wind == null ? '' : wind >= ADVICE.windNo ? 'molto forte' : wind >= ADVICE.windStrong ? 'forte' : wind >= 20 ? 'moderato' : 'debole';
+  const q = pw?.label && pw.score >= 4 ? `polvere ${pw.label.toLowerCase()}${pw.ratio >= 12 ? ', leggera' : ''}` : '';
+  const facts = {
+    snow: `${snow3} cm in 3 giorni (${plus(snows)})${q ? ` · ${q}` : ''}`,
+    wind: `fino a ${Math.round(windTop)} km/h (${fmt(winds)})${windWord ? ` · oggi ${windWord}` : ''}`,
+    gust: gustTop > 0 ? `fino a ${Math.round(gustTop)} km/h (${fmt(gusts)})` : 'n.d.',
+    base: sb ? `${Math.round(sb.cm)} cm misurati (${sb.name}, ${Math.round(sb.alt)} m)` : 'nessuna stazione vicina',
+    bulletin: w.bulletinMax != null ? `grado ${w.bulletinMax}${w.bulletinMax >= 4 ? ' (forte)' : w.bulletinMax === 3 ? ' (marcato)' : ''}` : 'non ancora uscito',
+  };
+
+  let verdict;
+  if (w.status === 'chiusa') verdict = 'no';
+  else if (w.status === 'avvisi' || w.status === 'meteo') verdict = 'cautela';
+  else verdict = pw?.score >= 4 || (sb && sb.cm >= ADVICE.stationOk) ? 'vai' : 'cautela';
+  // Senza bollettino mai "vai qui": al massimo con cautela (il bollettino ha l'ultima parola).
+  if (verdict === 'vai' && w.noBulletin) verdict = 'cautela';
+  // Vento troppo forte: meglio di no, anche con tanta neve.
+  const gust = d.gustMax ?? null;
+  if ((wind != null && wind >= ADVICE.windNo) || (gust != null && gust >= ADVICE.gustNo)) {
+    verdict = 'no';
+    flags.unshift(wind != null && wind >= ADVICE.windNo ? `vento molto forte (${Math.round(wind)} km/h)` : `raffiche fortissime (${Math.round(gust)} km/h)`);
+    reasons.unshift(flags[0]);
+  }
+  // Fondo misurato dalla stazione: poco fondo abbassa il giudizio, una grossa nevicata lo rialza di un gradino.
+  if (sb && verdict !== 'no') {
+    const lift = (pw?.score ?? 0) >= ADVICE.freshLifts ? 1 : 0;
+    // Una stazione molto più in basso del posto misura meno del vero fondo in alto: al peggio cautela.
+    const below = sb.alt < elev - ADVICE.stationBelow;
+    const level = sb.cm < ADVICE.stationNo ? (below ? 1 : 0) : sb.cm < ADVICE.stationOk ? 1 : 2; // 0 no, 1 cautela, 2 libero
+    const cap = Math.min(2, level + lift);
+    if (cap === 0) verdict = 'no';
+    else if (cap === 1 && verdict === 'vai') verdict = 'cautela';
+  }
+
+  // Punteggio per ordinare dentro lo stesso gruppo: neve nuova, fondo, meno vento.
+  // Casa dell'utente (facoltativa): piccolo vantaggio ai posti raggiungibili in circa 2 ore.
+  const near = !!home && entry.lat != null && km(home, entry) <= ADVICE.homeKm;
+  const score = (pw?.score ?? 0) + Math.min(sb ? sb.cm : 0, 40) / 8 - (wind != null && wind >= ADVICE.windStrong ? 4 : 0) + (near ? ADVICE.homeBonus : 0) - (w.bulletinMax >= 3 ? ADVICE.gradeMalus : 0);
+  return { id: entry.id, name: entry.name, elev, verdict, score, near, reasons: reasons.slice(0, 4), flags: flags.slice(0, 3), facts, summary: { snow3, windWord: windSum, windStrong: windTop >= ADVICE.windStrong, bulletin: bulSum }, bulletinMax: w.bulletinMax ?? null };
+}
+
+/** La perturbazione in 2-4 frasi, dai posti dell'elenco (quota metà, mediana dei modelli). */
+export function stormSummary(entries) {
+  const withData = entries.filter((e) => e.summary?.days?.length);
+  if (!withData.length) return null;
+  const n = Math.min(5, Math.min(...withData.map((e) => e.summary.days.length)));
+  const dates = withData[0].summary.days.slice(0, n).map((d) => d.date);
+  const perDay = dates.map((_, i) => median(withData.map((e) => snowOf(e.summary.days[i]))));
+  const totals = withData.map((e) => ({ name: e.name, total: sum(e.summary.days.slice(0, ADVICE.days).map(snowOf)), e }));
+  const top = [...totals].sort((a, b) => b.total - a.total)[0];
+  const lines = [];
+
+  const snowyIdx = perDay.map((v, i) => (v >= ADVICE.dayMin ? i : -1)).filter((i) => i >= 0);
+  const near = snowyIdx.filter((i) => i < ADVICE.days);
+  let headline;
+  if (top.total < ADVICE.stormMin) {
+    headline = 'Nessuna nevicata importante nei prossimi giorni';
+    lines.push('Il tempo è stabile: la neve fresca è poca o assente, conta soprattutto quella che c\'è già.');
+  } else {
+    const from = near[0];
+    const to = near[near.length - 1];
+    const best = near.reduce((b, i) => (perDay[i] > perDay[b] ? i : b), near[0]);
+    headline = from === to ? `Neve ${dayLabel(dates[from], from)}` : `Neve da ${dayLabel(dates[from], from)} a ${dayLabel(dates[to], to)}`;
+    lines.push(`Il giorno più nevoso è ${dayLabel(dates[best], best)} (circa ${cm(perDay[best])} cm in mediana tra i posti). Nel posto più colpito, ${top.name}, circa ${cm(top.total)} cm in 3 giorni.`);
+    // Come cade: temperatura e vento del posto più colpito, nel giorno più nevoso.
+    const day = top.e.summary.days[best];
+    const bits = [];
+    const tm = median(Object.values(day.models).map((m) => (m.snow >= 1 ? m.tSnow : null)));
+    if (tm != null) bits.push(tm <= -6 ? 'neve fredda e leggera' : tm >= -2 ? 'neve pesante, poco fredda' : 'neve di qualità media');
+    if (day.wind?.speed != null) bits.push(day.wind.speed >= ADVICE.windStrong ? `vento forte in quota (${Math.round(day.wind.speed)} km/h): la neve verrà spostata` : day.wind.speed >= 20 ? 'vento moderato' : 'vento debole');
+    if (day.freezingMax != null && day.freezingMax > top.e.elev) bits.push(`zero termico a ${Math.round(day.freezingMax / 100) * 100} m, sopra la quota: pioggia o neve bagnata`);
+    if (bits.length) lines.push(`${bits[0][0].toUpperCase()}${bits[0].slice(1)}${bits.length > 1 ? `, ${bits.slice(1).join(', ')}` : ''}.`);
+    // I modelli sono d'accordo?
+    const d = top.e.summary.days[best];
+    if (d?.snow && d.snow.max > ADVICE.uncertain * Math.max(d.snow.median, 2) + 5) {
+      lines.push(`Attenzione: i modelli non sono d'accordo, da ${cm(d.snow.min)} a ${cm(d.snow.max)} cm. Da ricontrollare domani.`);
+    }
+  }
+  // Dopo i 3 giorni: segnale lontano, sempre detto come incerto.
+  const later = perDay.map((v, i) => (i >= ADVICE.days && v >= 8 ? i : -1)).find((i) => i >= 0);
+  if (later != null) lines.push(`Più avanti, ${dayLabel(dates[later], later)}, si vede un'altra nevicata (circa ${cm(perDay[later])} cm): per ora è un'ipotesi.`);
+  return { headline, lines };
+}
+
+/** Tutto il consiglio: perturbazione e, per ogni giorno, i posti in tre gruppi. */
+export function buildAdvice(entries, home = null) {
+  const usable = entries.filter((e) => e.summary?.days?.length && e.windows);
+  if (!usable.length) return null;
+  const days = [];
+  for (let i = 0; i < ADVICE.days; i++) {
+    const items = usable.map((e) => judgeDay(e, i, home)).filter(Boolean);
+    if (!items.length) continue;
+    const by = (v) => items.filter((x) => x.verdict === v).sort((a, b) => b.score - a.score);
+    days.push({ index: i, date: usable[0].summary.days[i].date, vai: by('vai'), cautela: by('cautela'), no: by('no') });
+  }
+  return { storm: stormSummary(usable), days };
+}
+
+const rad = (d) => (d * Math.PI) / 180;
+function km(a, b) {
+  const h = Math.sin(rad(b.lat - a.lat) / 2) ** 2 + Math.cos(rad(a.lat)) * Math.cos(rad(b.lat)) * Math.sin(rad(b.lon - a.lon) / 2) ** 2;
+  return 12742 * Math.asin(Math.sqrt(h));
+}
+
+/**
+ * I posti su cui fare il consiglio: tutti quelli dell'app (i primi e quelli aggiunti da chi la usa,
+ * anche solo "visti") più i pallini della mappa che non sono già uno di quelli (entro 1,5 km).
+ * I pallini diventano posti veri solo se l'utente li apre.
+ */
+export function advicePlaces(places, presets, slug) {
+  const mine = places.filter((p) => p && p.elevations);
+  const extra = presets
+    .filter((pr) => !mine.some((p) => km(p, pr) < 1.5))
+    .map((pr) => ({
+      id: `pin-${slug(pr.name)}`,
+      name: pr.name,
+      lat: pr.lat,
+      lon: pr.lon,
+      region: pr.region,
+      elevations: pr.elevations,
+      preset: pr,
+    }));
+  return [...mine, ...extra];
+}
+
+/**
+ * Fondo misurato: la stazione con neve al suolo entro 9 km, tra quelle con la quota più vicina al posto.
+ * Le letture a 0 si ignorano (spesso sensori in cresta spazzati dal vento), le stazioni ferme da più di 6 ore pure.
+ */
+export function stationBase(place, stations, elev, now = Date.now()) {
+  const ok = (stations || [])
+    .filter((st) => st.snow != null && st.snow > 0 && distKm(place, st) <= ADVICE.stationKm)
+    .filter((st) => {
+      const m = minutesAgo(st.ts, now);
+      return m != null && m <= 360;
+    })
+    .sort((a, b) => Math.abs(a.alt - elev) - Math.abs(b.alt - elev));
+  const st = ok[0];
+  return st ? { cm: st.snow, name: st.n || st.name || 'stazione', alt: st.alt } : null;
+}

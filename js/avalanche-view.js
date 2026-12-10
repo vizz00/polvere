@@ -3,6 +3,7 @@
 import { DANGER, SITUAZIONI_TIPO, SITUAZIONE_TIPO_URL, romeDate, isAineva, ainevaMapUrl, ainevaBulletinMapUrl } from './avalanche.js';
 import { roseSvg } from './rose.js';
 import { REGIONS } from './places.js';
+import { overviewSection } from './avalanche-overview.js';
 
 const esc = (s) =>
   String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -51,7 +52,7 @@ function compactRows(s) {
 // Badge nel piede della scheda posto in Panoramica.
 export function avalBadge(place, aval) {
   const entry = aval?.byPlace?.[place.id];
-  const href = `#/valanghe?posto=${encodeURIComponent(place.id)}`;
+  const href = `#/posto/${encodeURIComponent(place.id)}`;
   if (!aval) return `<a class="badge-aval" href="${href}"><span class="aval-k">Valanghe</span><span class="muted">…</span></a>`;
   if (!entry || entry.error || !entry.zone) {
     const msg = entry?.error ? 'bollettino non disponibile' : 'micro-zona non trovata';
@@ -255,7 +256,7 @@ function mapsSection(places, aval, archive) {
 }
 
 // Schermata Valanghe.
-export function avalPage({ places, aval, archiveDay, today }) {
+export function avalPage({ places, aval, archiveDay, today, overview }) {
   const archive = !!archiveDay;
   const status = aval
     ? `<p class="status ${aval.stale ? 'stale' : ''}">${
@@ -264,16 +265,14 @@ export function avalPage({ places, aval, archiveDay, today }) {
     : '';
   return `
     <h1 class="page-title">Valanghe</h1>
-    <p class="place-sub">Grado di pericolo ufficiale per la micro-zona di ogni posto, sopra e sotto la quota limite indicata dal bollettino.</p>
+    <p class="place-sub">Pericolo valanghe di oggi, in generale. Il bollettino di ogni posto è nella sua pagina.</p>
     ${status}
     <form class="aval-archive" data-aval-archive>
       <label>Un altro giorno <input type="date" name="giorno" value="${esc(archiveDay || today)}" max="${esc(today)}" min="2018-11-01"></label>
       <button class="btn ghost" type="submit">Vedi</button>
       ${archive ? '<a class="btn ghost" href="#/valanghe">Torna a oggi</a>' : ''}
     </form>
-    ${mapsSection(places, aval, archive)}
-    ${places.map((p) => avalPlaceBlock(p, aval, { archive })).join('')}
-    ${places.length ? '' : '<div class="empty"><p class="empty-title">Nessun posto, per ora</p><p>I posti che cerchi compaiono anche qui, con il loro bollettino.</p><a class="btn" href="#/aggiungi">Cerca un posto</a></div>'}
+    ${archive ? mapsSection(places, aval, archive) : overviewSection(overview, places)}
     <section class="explain">
       <h3>Come leggere</h3>
       ${legend()}
