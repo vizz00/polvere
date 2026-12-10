@@ -338,7 +338,7 @@ table.models tr.sep th, table.models tr.sep td { border-top: 2px solid var(--lin
 /* Barra in basso */
 .tabbar {
   position: fixed; left: 0; right: 0; bottom: 0; z-index: 10;
-  display: grid; grid-template-columns: repeat(5, 1fr);
+  display: grid; grid-template-columns: repeat(4, 1fr);
   height: calc(var(--tabbar-h) + env(safe-area-inset-bottom));
   padding-bottom: env(safe-area-inset-bottom);
   background: var(--bg-2); border-top: 1px solid var(--line);
@@ -356,7 +356,7 @@ table.models tr.sep th, table.models tr.sep td { border-top: 2px solid var(--lin
   .tabbar {
     position: fixed; top: 0; bottom: auto; left: auto; right: 76px;
     height: 65px; padding: 0; background: transparent; border: 0;
-    grid-template-columns: repeat(5, auto); gap: 4px; align-items: center;
+    grid-template-columns: repeat(4, auto); gap: 4px; align-items: center;
   }
   .tabbar a { flex-direction: row; gap: 6px; padding: 8px 12px; border-radius: 10px; font-size: 14px; }
   .tabbar a.active { background: var(--card); }
