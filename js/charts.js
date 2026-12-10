@@ -180,6 +180,69 @@ export function lineChart(series, opts) {
   };
 }
 
+
+/**
+ * Neve a barre (come WePowder): una barra ogni 3 ore con i cm di neve di quella fascia,
+ * sotto ogni giorno una pillola con il totale del giorno. Barra piena = mediana (o modello scelto);
+ * barra chiara dietro = il modello più nevoso.
+ */
+export function snowBars(series, opts = {}) {
+  const H = 244;
+  const { times, byModel, median } = series;
+  const n = times.length;
+  const src = opts.highlight && byModel[opts.highlight] ? byModel[opts.highlight] : median;
+  const { Wd, plotW } = geometry(times);
+  const slots = [];
+  for (let i = 0; i < n; i++) {
+    if (Number(times[i].slice(11, 13)) % 3 !== 0) continue;
+    const sum = (arr) => [i, i + 1, i + 2].reduce((a, j) => a + (j < n ? arr[j] ?? 0 : 0), 0);
+    const hi = Math.max(0, ...Object.values(byModel).map((m) => sum(m.snow)));
+    slots.push({ i, v: sum(src.snow), hi });
+  }
+  const maxV = Math.max(0, ...slots.map((s) => s.v));
+  let top = Math.max(4, maxV * 1.15);
+  const st = top <= 8 ? 2 : top <= 20 ? 5 : top <= 40 ? 10 : 20;
+  top = Math.ceil(top / st) * st;
+  const bottom = H - 90;
+  const t0 = 10;
+  const x = (i) => PAD.l + (i / Math.max(1, n - 1)) * plotW;
+  const y = (v) => bottom - (Math.min(v, top) / top) * (bottom - t0);
+  const bw = Math.max(3, (plotW / (n - 1)) * 3 - 2);
+  let svg = '';
+  let yax = '';
+  for (let v = 0; v <= top + 1e-9; v += st) {
+    svg += `<line class="grid" x1="${PAD.l}" x2="${Wd - PAD.r}" y1="${y(v)}" y2="${y(v)}"/>`;
+    yax += `<text class="ax-y" x="${PAD.l - 4}" y="${y(v) + 3}" text-anchor="end">${v}cm</text>`;
+  }
+  svg += dayAxis(times, x, t0, bottom + 16);
+  for (const s of slots) {
+    const cx = x(s.i + 1);
+    if (s.hi - s.v > 0.05) svg += `<rect class="bar-hi" x="${cx - bw / 2}" y="${y(s.hi)}" width="${bw}" height="${bottom - y(s.hi)}"/>`;
+    if (s.v > 0.05) svg += `<rect class="bar-snow" x="${cx - bw / 2}" y="${y(s.v)}" width="${bw}" height="${bottom - y(s.v)}"/>`;
+  }
+  // Totale del giorno in una pillola sotto la data.
+  const days = {};
+  times.forEach((t, i) => {
+    const d = t.slice(0, 10);
+    (days[d] ||= { sum: 0, mid: null, first: i, last: i }).sum += src.snow[i] ?? 0;
+    days[d].last = i;
+    if (t.slice(11, 13) === '12') days[d].mid = i;
+  });
+  for (const d of Object.values(days)) {
+    const cx = d.mid != null ? x(d.mid) : x((d.first + d.last) / 2);
+    const txt = d.sum < 0.5 ? '–' : `${Math.round(d.sum)} cm`;
+    const w = txt.length * 7 + 14;
+    svg += `<rect class="pill${d.sum < 0.5 ? ' zero' : ''}" x="${cx - w / 2}" y="${bottom + 54}" width="${w}" height="20" rx="10"/><text class="pill-t" x="${cx}" y="${bottom + 68}" text-anchor="middle">${txt}</text>`;
+  }
+  return {
+    width: Wd,
+    height: H,
+    refLabel: '',
+    plot: `<svg class="chart" viewBox="0 0 ${Wd} ${H}" role="img" aria-label="Neve ogni 3 ore e totale del giorno">${svg}</svg>`,
+    axis: `<svg class="chart chart-yax" viewBox="0 0 ${PAD.l} ${H}" aria-hidden="true">${yax}</svg>`,
+  };
+}
+
 /** Grafico + striscia in un contenitore che scorre in orizzontale: PAGE_DAYS giorni visibili, gli altri con lo swipe. */
 export function scrollCharts(chart, strip) {
   if (typeof chart === 'string') return chart + (strip || '');
