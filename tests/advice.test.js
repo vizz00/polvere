@@ -57,3 +57,15 @@ test('buildAdvice: tre gruppi e ordine', () => {
   assert.deepEqual(a.days[0].no.map((x) => x.id), ['C']);
 });
 test('senza dati: null', () => assert.equal(buildAdvice([]), null));
+
+import { advicePlaces } from '../js/advice.js';
+test('posti del consiglio: i pallini già presenti non si ripetono', () => {
+  const mine = [{ id: 'cervinia', name: 'Cervinia', lat: 45.936, lon: 7.631, elevations: { meta: 2800 } }];
+  const presets = [
+    { name: 'Cheneil', lat: 45.8643, lon: 7.6437, region: 'IT-23', elevations: { meta: 2600 } },
+    { name: 'Cervinia pin', lat: 45.937, lon: 7.632, region: 'IT-23', elevations: { meta: 2800 } },
+  ];
+  const l = advicePlaces(mine, presets, (s) => s.toLowerCase());
+  assert.deepEqual(l.map((p) => p.id), ['cervinia', 'pin-cheneil']);
+  assert.ok(l[1].preset);
+});

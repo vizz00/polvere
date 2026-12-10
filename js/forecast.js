@@ -195,6 +195,65 @@ function assemble(points, points2, fetchedAt, stale) {
   return { fetchedAt, stale, byPlace };
 }
 
+
+// ---------- consiglio: molti posti, previsione leggera ----------
+
+const ADVICE_KEY = 'mm.advice.v1';
+const ADVICE_MAX_AGE_MS = 3 * 60 * 60 * 1000; // tre ore: i posti sono tanti, si scarica di rado
+const ADVICE_DAYS = 5;
+const ADVICE_PAST = 2;
+const ADVICE_CHUNK = 20; // posti per richiesta (indirizzo corto, risposta non enorme)
+
+let adviceMemo = null;
+
+/**
+ * Previsione leggera (5 giorni, 2 passati) alla quota di metà (o di valle) di molti posti.
+ * Restituisce { fetchedAt, stale, byPlace: { [id]: summary } }. Va a pezzi di 20 posti per volta;
+ * senza rete usa l'ultima copia, anche vecchia.
+ */
+export async function loadAdviceForecast(places, { force = false } = {}) {
+  // Ordine e chiave dalle coordinate, non dagli id: un pallino aperto diventa un posto con un altro id
+  // ma resta lo stesso punto, e la copia salvata vale ancora.
+  const points = buildPoints(places).sort((a, b) => a.lat - b.lat || a.lon - b.lon);
+  const key = points.map((p) => `${p.lat},${p.lon},${p.band},${p.elev},${p.ridge}`).join(';');
+  const fresh = (c) => c && c.key === key && Date.now() - c.fetchedAt < ADVICE_MAX_AGE_MS;
+  const toResult = (c, stale) => {
+    const byPlace = {};
+    points.forEach((p, i) => (byPlace[p.placeId] = splitPast(c.data[i])));
+    return { fetchedAt: c.fetchedAt, stale, byPlace };
+  };
+  let saved = adviceMemo;
+  if (!saved) {
+    try {
+      saved = JSON.parse(localStorage.getItem(ADVICE_KEY) || 'null');
+    } catch {
+      saved = null;
+    }
+  }
+  if (!force && fresh(saved)) return toResult(saved, false);
+  try {
+    const parts = [];
+    for (let i = 0; i < points.length; i += ADVICE_CHUNK) parts.push(points.slice(i, i + ADVICE_CHUNK));
+    const raws = await Promise.all(parts.map((c) => fetchForecast(c, ADVICE_DAYS, ADVICE_PAST)));
+    const data = [];
+    parts.forEach((chunk, k) => {
+      const list = Array.isArray(raws[k]) ? raws[k] : [raws[k]];
+      chunk.forEach((p, i) => data.push(compactPoint(list[i], p.elev, p.ridge)));
+    });
+    const c = { key, fetchedAt: Date.now(), data };
+    adviceMemo = c;
+    try {
+      localStorage.setItem(ADVICE_KEY, JSON.stringify(c));
+    } catch {
+      /* spazio pieno: resta in memoria */
+    }
+    return toResult(c, false);
+  } catch (err) {
+    if (saved?.key === key) return toResult(saved, true);
+    throw err;
+  }
+}
+
 // ---------- dettaglio di un posto: 10 giorni, una sola quota ----------
 
 const DETAIL_KEY = 'mm.detail.v1';

@@ -146,3 +146,30 @@ export function buildAdvice(entries) {
   }
   return { storm: stormSummary(usable), days };
 }
+
+const rad = (d) => (d * Math.PI) / 180;
+function km(a, b) {
+  const h = Math.sin(rad(b.lat - a.lat) / 2) ** 2 + Math.cos(rad(a.lat)) * Math.cos(rad(b.lat)) * Math.sin(rad(b.lon - a.lon) / 2) ** 2;
+  return 12742 * Math.asin(Math.sqrt(h));
+}
+
+/**
+ * I posti su cui fare il consiglio: tutti quelli dell'app (i primi e quelli aggiunti da chi la usa,
+ * anche solo "visti") più i pallini della mappa che non sono già uno di quelli (entro 1,5 km).
+ * I pallini diventano posti veri solo se l'utente li apre.
+ */
+export function advicePlaces(places, presets, slug) {
+  const mine = places.filter((p) => p && p.elevations);
+  const extra = presets
+    .filter((pr) => !mine.some((p) => km(p, pr) < 1.5))
+    .map((pr) => ({
+      id: `pin-${slug(pr.name)}`,
+      name: pr.name,
+      lat: pr.lat,
+      lon: pr.lon,
+      region: pr.region,
+      elevations: pr.elevations,
+      preset: pr,
+    }));
+  return [...mine, ...extra];
+}

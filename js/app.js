@@ -1,7 +1,7 @@
 import { PLACES, BANDS, REGIONS, externalLinks, webcamUrl, WEBCAM_ICON } from './places.js';
 import { roseSvg } from './rose.js';
 import { MODELS, rangeText, roundCm, compass, totalRange } from './snow.js';
-import { loadForecast, loadDetail, loadSlr, cachedForecast, cachedBand, overviewBand } from './forecast.js';
+import { loadAdviceForecast, loadForecast, loadDetail, loadSlr, cachedForecast, cachedBand, overviewBand } from './forecast.js';
 import { lineChart, precipStrip, scrollCharts, setChartWidth, chartHourAt } from './charts.js';
 import { powderDays } from './powder.js';
 import { powderRank } from './rank.js';
@@ -13,7 +13,10 @@ import { loadAvalanche, romeDate } from './avalanche.js';
 import { avalPlaceBlock, avalPage } from './avalanche-view.js';
 import { evaluateWindows, statusLabel, SECTORS, RULES } from './window.js';
 import { renderSeason } from './season-view.js';
-import { buildAdvice, dayLabel } from './advice.js';
+import { buildAdvice, dayLabel, advicePlaces } from './advice.js';
+import { PRESETS } from './presets.js';
+import { slug } from './geo.js';
+import { savePlace } from './myplaces.js';
 import { loadStations, nearStations, minutesAgo } from './stations.js';
 import { exportLink, readCode, mergeImport, transferPage } from './transfer.js';
 
@@ -335,23 +338,56 @@ const ADVICE_GROUPS = [
   ['no', 'Meglio di no', 'adv-no'],
 ];
 
-function renderAdvice() {
-  const places = myPlaces();
-  const entries = places
+const ADVICE_REFRESH_MS = 3 * 60 * 60 * 1000;
+
+// Posti del consiglio: tutti i miei (anche solo visti) più i pallini della mappa.
+const advicePlaceList = () => advicePlaces(PLACES, PRESETS, slug);
+
+async function ensureAdvice(force = false) {
+  const places = advicePlaceList();
+  const key = places.map((p) => p.id).join(',');
+  const a = state.advice;
+  if (a?.loading) return;
+  if (!force && a?.error && a.key === key) return; // dopo un errore si riprova solo col tasto
+  if (!force && a?.key === key && a.data && Date.now() - a.at < ADVICE_REFRESH_MS) return;
+  state.advice = { ...(a || {}), key, loading: true, error: null };
+  render();
+  try {
+    const [data, aval] = await Promise.all([
+      loadAdviceForecast(places, { force }),
+      loadAvalanche(places, { force, store: 'mm.avalanche-advice.v1' }).catch(() => null),
+    ]);
+    state.advice = { key, loading: false, error: null, data, aval, places, at: Date.now() };
+  } catch (err) {
+    console.error(err);
+    state.advice = { ...(state.advice || {}), key, loading: false, error: 'Non riesco a scaricare le previsioni.' };
+  }
+  render();
+}
+
+function adviceEntries(a) {
+  const aval = a.aval;
+  return a.places
     .map((p) => {
       const band = overviewBand(p);
-      const summary = summaryOf(p, band);
-      return summary ? { id: p.id, name: p.name, elev: p.elevations[band], summary, windows: windowsFor(p, band) } : null;
+      const summary = a.data?.byPlace?.[p.id];
+      if (!summary) return null;
+      const entry = aval?.byPlace?.[p.id];
+      const bulletinFor = (date) => (!entry ? null : date === aval.today ? entry.today : date === aval.tomorrow ? entry.tomorrow : null);
+      return { id: p.id, name: p.name, elev: p.elevations[band], preset: !!p.preset, summary, windows: evaluateWindows(summary, p.elevations[band], { bulletinFor }) };
     })
     .filter(Boolean);
-  const advice = state.forecast ? buildAdvice(entries) : null;
+}
+
+function renderAdvice() {
+  ensureAdvice();
+  const a = state.advice;
+  const advice = a?.data ? buildAdvice(adviceEntries(a)) : null;
   let body;
-  if (!places.length) {
-    body = `<div class="empty"><p class="empty-title">Nessun posto, per ora</p><p>Aggiungi i posti dove vai a sciare: qui ti dico quali sono buoni nei prossimi giorni.</p><a class="btn" href="#/aggiungi">Cerca un posto</a></div>`;
-  } else if (state.error && !state.forecast) {
-    body = `<div class="notice error"><p>${esc(state.error)}</p><button type="button" class="btn" data-retry>Riprova</button></div>`;
-  } else if (!advice) {
-    body = `<p class="loading">Scarico le previsioni dei modelli…</p>`;
+  if (!advice) {
+    body = a?.error
+      ? `<div class="notice error"><p>${esc(a.error)}</p><button type="button" class="btn" data-advice-retry>Riprova</button></div>`
+      : `<p class="loading">Scarico le previsioni di tutti i posti…</p>`;
   } else {
     const sel = Math.min(state.adviceDay ?? 0, advice.days.length - 1);
     const day = advice.days[sel];
@@ -361,20 +397,28 @@ function renderAdvice() {
     const tabs = advice.days
       .map((d, i) => `<button type="button" role="tab" class="adv-day" data-advice-day="${i}" aria-selected="${i === sel}">${esc(dayLabel(d.date, i))}</button>`)
       .join('');
+    const SHOW = { vai: 8, cautela: 5, no: 0 }; // il resto sta dietro "Altri"
+    const item = (x) => {
+      const inner = `<span class="adv-name">${esc(x.name)}</span><span class="adv-why">${x.reasons.map(esc).join(' · ')}</span>`;
+      return `<li>${x.preset ? `<a href="#/consiglio" data-advice-pin="${esc(x.id)}">${inner}</a>` : `<a href="#/posto/${esc(x.id)}?giorno=${day.date}">${inner}</a>`}</li>`;
+    };
     const group = ([key, title, cls]) => {
       const list = day[key];
       if (!list.length) return '';
-      return `<section class="adv-group ${cls}"><h3>${title}</h3><ul>${list
-        .map((x) => `<li><a href="#/posto/${x.id}?giorno=${day.date}"><span class="adv-name">${esc(x.name)}</span><span class="adv-why">${x.reasons.map(esc).join(' · ')}</span></a></li>`)
-        .join('')}</ul></section>`;
+      const head = list.slice(0, SHOW[key]);
+      const rest = list.slice(SHOW[key]);
+      const k = `adv|${key}|${day.date}`;
+      const more = rest.length
+        ? `<details class="adv-more" data-open-key="${k}" ${openDays.has(k) ? 'open' : ''}><summary>${head.length ? `Altri ${rest.length}` : `Vedi i ${rest.length} posti`}</summary><ul>${rest.map(item).join('')}</ul></details>`
+        : '';
+      return `<section class="adv-group ${cls}"><h3>${title} <span class="adv-count">${list.length}</span></h3>${head.length ? `<ul>${head.map(item).join('')}</ul>` : ''}${more}</section>`;
     };
-    const none = !day.vai.length && !day.cautela.length
-      ? `<p class="adv-none">${day.no.length ? 'Per questo giorno nessun posto è consigliabile.' : 'Nessun dato per questo giorno.'}</p>`
-      : '';
-    body = `${storm}
+    const none = !day.vai.length && !day.cautela.length ? '<p class="adv-none">Per questo giorno nessun posto è consigliabile.</p>' : '';
+    const stale = a.data.stale ? `<p class="status stale">Senza rete: dati di ${timeAgo(a.data.fetchedAt)}</p>` : '';
+    body = `${stale}${storm}
       <div class="adv-days" role="tablist" aria-label="Giorno">${tabs}</div>
       ${ADVICE_GROUPS.map(group).join('')}${none}
-      <p class="adv-note">Un consiglio sulla neve e sul meteo, non un via libera: leggi sempre il bollettino valanghe e valuta sul posto. Posti dell'elenco, a quota di metà.</p>`;
+      <p class="adv-note">Un consiglio sulla neve e sul meteo, non un via libera: leggi sempre il bollettino valanghe e valuta sul posto. Sono tutti i posti della mappa e quelli che hai aggiunto, a quota di metà. Previsione aggiornata ${timeAgo(a.data.fetchedAt)}.</p>`;
   }
   app.innerHTML = `<h1 class="page-title">Dove andare</h1>${body}`;
 }
@@ -1268,6 +1312,16 @@ app.addEventListener('click', (e) => {
     state.adviceDay = Number(advDay.dataset.adviceDay);
     return render();
   }
+  const pin = e.target.closest('[data-advice-pin]');
+  if (pin) {
+    e.preventDefault();
+    const p = state.advice?.places?.find((x) => x.id === pin.dataset.advicePin);
+    if (!p) return;
+    const el = p.elevations;
+    const place = savePlace({ name: p.name, lat: p.lat, lon: p.lon, region: p.region, elevations: { ...el }, single: el.cima - el.valle < 300, temp: true });
+    return placeSaved(place);
+  }
+  if (e.target.closest('[data-advice-retry]')) return ensureAdvice(true);
   if (e.target.closest('[data-retry]')) return refresh(true);
   if (e.target.closest('[data-retry-detail]')) {
     const p = placeById(route().id);

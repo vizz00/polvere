@@ -349,11 +349,11 @@ async function zoneForPlace(place) {
 
 // Per ogni posto: micro-zona, bollettino di oggi e (dopo le 17 circa) di domani.
 // Risultato: { fetchedAt, today, tomorrow, byPlace: { [id]: { zone, today, tomorrow, error } } }
-export async function loadAvalanche(places, { force = false, day = null } = {}) {
+export async function loadAvalanche(places, { force = false, day = null, store = CACHE_KEY } = {}) {
   const today = day || romeDate();
   const tomorrow = romeDate(new Date(`${today}T12:00:00Z`), 1);
   const key = `${today}|${places.map((p) => `${p.id}:${p.region}:${p.avalancheZone || `${p.lat},${p.lon}`}`).join(';')}`;
-  const cached = readStore(CACHE_KEY);
+  const cached = readStore(store);
   if (!force && cached?.key === key && Date.now() - cached.fetchedAt < MAX_AGE_MS) return cached;
 
   const files = new Map(); // `${giorno}|${regione}` -> json | null
@@ -388,7 +388,7 @@ export async function loadAvalanche(places, { force = false, day = null } = {}) 
   );
 
   const result = { key, fetchedAt: Date.now(), today, tomorrow: day ? null : tomorrow, byPlace };
-  if (!day && anyOk) writeStore(CACHE_KEY, result);
+  if (!day && anyOk) writeStore(store, result);
   if (!anyOk && cached?.byPlace && !day) return { ...cached, stale: true };
   return result;
 }

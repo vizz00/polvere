@@ -809,3 +809,7 @@ h1, h2, h3, .page-title, .summary-main, .total-num, .place-head .ss-cell b, .dl 
 .adv-name { display: block; font-weight: 700; font-family: var(--display); }
 .adv-why { display: block; font-size: 13px; color: var(--muted); margin-top: 2px; line-height: 1.35; }
 .adv-none, .adv-note { font-size: 13px; color: var(--muted); }
+.adv-count { color: var(--muted); font-weight: 600; letter-spacing: 0; }
+.adv-more { margin-top: 6px; }
+.adv-more summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; color: var(--accent); font-weight: 600; font-size: 14px; }
+.adv-more ul { margin-top: 6px; }
