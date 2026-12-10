@@ -686,11 +686,13 @@ const POWDER_SHORT = { ottima: 'Ottima', buona: 'Buona', discreta: 'Discreta', n
 // Nel dettaglio (detail) usa la quota scelta e aggiunge la qualità della polvere.
 // Neve al suolo misurata dalla stazione vicina: riquadro a parte sotto le 24 h (solo dove c'è una misura).
 function baseTile(place, band) {
-  const st = state.stations?.data;
-  if (!st || st.example) return '';
-  const b = snowDepth(place, st.stations, place.elevations[band]);
-  if (!b) return '';
-  return `<div class="sc-base" title="Neve al suolo misurata a ${esc(stationName(b.name))} (${b.alt} m, ${Math.round(b.km)} km)"><span class="sc-k"><svg class="sc-fl" viewBox="0 0 24 24" aria-hidden="true">${ICON.snow}</svg>fondo</span><span class="sc-big2">${b.cm}<small>cm</small></span></div>`;
+  const stt = state.stations;
+  if (!stt || stt.loading || stt.data?.example) return ''; // finché non sono arrivate le stazioni non si mostra niente
+  const b = stt.data ? snowDepth(place, stt.data.stations, place.elevations[band]) : null;
+  // Senza misura (o lettura a 0, di solito stazione senza dato) si scrive "–", mai 0.
+  const ok = b && b.cm > 0;
+  const title = ok ? `Neve al suolo misurata a ${esc(stationName(b.name))} (${b.alt} m, ${Math.round(b.km)} km)` : 'Nessuna stazione vicina con la neve al suolo';
+  return `<div class="sc-base${ok ? '' : ' sc-base-none'}" title="${title}"><span class="sc-k"><svg class="sc-fl" viewBox="0 0 24 24" aria-hidden="true">${ICON.snow}</svg>fondo</span><span class="sc-big2">${ok ? b.cm : '–'}<small>cm</small></span></div>`;
 }
 
 function snowCard(place, { detail = false } = {}) {

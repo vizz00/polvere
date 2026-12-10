@@ -405,6 +405,7 @@ body.radar-mode main {
 .sc-left { display: grid; grid-template-rows: 1fr; gap: 6px; }
 .sc-base { display: grid; align-content: center; justify-items: center; background: #1a2c5c; border: 1px solid #2f4a8f; border-radius: 12px; padding: 5px 4px; text-align: center; }
 .sc-base .sc-k { display: flex; align-items: center; gap: 3px; justify-content: center; }
+.sc-base-none .sc-big2 { color: var(--muted); }
 .sc-fl { width: 11px; height: 11px; }
 .sc-big2 { font-size: 20px; font-weight: 800; line-height: 1.1; }
 .sc-big2 small { font-size: 11px; font-weight: 600; color: var(--muted); margin-left: 2px; }
