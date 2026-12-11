@@ -147,3 +147,10 @@ test('Cervinia 23/11/2026: tendenza, testi, manto nevoso, situazione tipo e zone
   assert.equal(s.problems[0].stability, 'scarsa');
   assert.equal(s.problems[0].size, 'grandi');
 });
+
+test('regione non nota: si provano i servizi che coprono il punto', async () => {
+  const { candidateRegions } = await import('../js/avalanche.js');
+  assert.deepEqual(candidateRegions(46.3981, 8.1468), ['CH', 'IT-21']);
+  assert.ok(candidateRegions(45.936, 7.631).includes('IT-23'));
+  assert.deepEqual(candidateRegions(40, 10), []);
+});

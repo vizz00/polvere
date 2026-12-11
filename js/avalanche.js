@@ -311,13 +311,43 @@ function writeStore(key, value) {
   }
 }
 
+// Riquadri grossolani (sud, nord, ovest, est) dei servizi con micro-zone: servono solo a scegliere
+// quali file di confini scaricare quando la regione del posto non è nota.
+const REGION_BOXES = {
+  CH: [45.8, 47.85, 5.95, 10.5],
+  'IT-23': [45.4, 45.99, 6.8, 7.95],
+  'IT-21': [44.0, 46.5, 6.6, 9.0],
+  'IT-25': [45.0, 46.7, 8.4, 10.6],
+  'IT-32-BZ': [46.2, 47.1, 10.3, 12.5],
+  'IT-32-TN': [45.65, 46.55, 10.4, 11.95],
+  'IT-34': [45.5, 46.7, 11.6, 13.1],
+  'IT-36': [45.5, 46.7, 12.3, 13.9],
+};
+export function candidateRegions(lat, lon) {
+  return Object.entries(REGION_BOXES)
+    .filter(([, [s, n, w, e]]) => lat >= s && lat <= n && lon >= w && lon <= e)
+    .map(([code]) => code);
+}
+
 // Micro-zona EAWS che contiene il punto. Restituisce { id, name } oppure null.
 // `region` è il codice EAWS del servizio (IT-23, IT-21, IT-25, CH, FR, AT-07, IT-32-BZ…).
 export async function zoneForPoint(lat, lon, region) {
   const cacheKey = `${region}:${lat.toFixed(4)},${lon.toFixed(4)}`;
   const cache = readStore(ZONE_CACHE_KEY) || {};
   if (cache[cacheKey]) return cache[cacheKey];
-  if (!region || region === 'ALTRO') return null;
+  if (!region || region === 'ALTRO') {
+    // Regione non nota (es. la ricerca inversa non ha risposto quando il posto è stato aggiunto):
+    // si prova con i servizi che coprono quel punto e vale il primo che lo contiene.
+    for (const code of candidateRegions(lat, lon)) {
+      const zone = await zoneForPoint(lat, lon, code);
+      if (zone) {
+        const found = { ...zone, region: code };
+        writeStore(ZONE_CACHE_KEY, { ...(readStore(ZONE_CACHE_KEY) || {}), [cacheKey]: found });
+        return found;
+      }
+    }
+    return null;
+  }
   let geo = null;
   try {
     geo = await getJson(`${REGIONS_BASE}/micro-regions/${providerCode(region)}_micro-regions.geojson.json`);
@@ -375,7 +405,8 @@ export async function loadAvalanche(places, { force = false, day = null, store =
       try {
         entry.zone = await zoneForPlace(place);
         if (!entry.zone) return;
-        const [a, b] = await Promise.all([file(today, place.region), day ? null : file(tomorrow, place.region)]);
+        const region = entry.zone.region || place.region;
+        const [a, b] = await Promise.all([file(today, region), day ? null : file(tomorrow, region)]);
         entry.today = a ? summarizeBulletin(a, entry.zone.id) : null;
         entry.tomorrow = b ? summarizeBulletin(b, entry.zone.id) : null;
         if (!entry.zone.name) entry.zone.name = entry.today?.zoneName || entry.tomorrow?.zoneName || null;

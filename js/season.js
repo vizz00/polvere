@@ -268,9 +268,14 @@ async function getJson(url, signal) {
 }
 
 export async function placeZone(place) {
-  if (place.avalancheZone) return place.avalancheZone;
+  const z = await placeZoneInfo(place);
+  return z?.id || null;
+}
+
+async function placeZoneInfo(place) {
+  if (place.avalancheZone) return { id: place.avalancheZone, region: place.region };
   if (!place.region || place.lat == null) return null;
-  return (await zoneForPoint(place.lat, place.lon, place.region))?.id || null;
+  return zoneForPoint(place.lat, place.lon, place.region);
 }
 
 /**
@@ -278,9 +283,10 @@ export async function placeZone(place) {
  * `onProgress(fatti, totale)` per la barra di avanzamento. I giorni passati restano salvati nel browser.
  */
 export async function loadSeasonAvalanche(place, season, { onProgress, signal } = {}) {
-  const zone = await placeZone(place);
+  const info = await placeZoneInfo(place);
+  const zone = info?.id || null;
   if (!zone) return { zone: null, byDay: {} };
-  const region = providerCode(place.region);
+  const region = providerCode(info.region || place.region);
   const today = romeDate();
   const store = readStore(AV_CACHE_KEY) || {};
   const saved = store[zone] || {};
