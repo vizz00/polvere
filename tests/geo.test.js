@@ -7,6 +7,7 @@ import {
   regionFromGeocoding,
   regionFromNominatim,
   nameFromNominatim,
+  pointFromParams,
   slug,
 } from '../js/geo.js';
 
@@ -60,4 +61,13 @@ test('zona e nome dalla mappa (Nominatim)', () => {
 test('slug', () => {
   assert.equal(slug("La Thuile d'Aosta"), 'la-thuile-d-aosta');
   assert.equal(slug('!!!'), 'posto');
+});
+
+test('punto da link: coordinate valide, nome e quota facoltativi', () => {
+  const p = pointFromParams(new URLSearchParams('lat=45.98&lon=7.73&quota=2475&nome=Cervinia'));
+  assert.deepEqual(p, { lat: 45.98, lon: 7.73, name: 'Cervinia', baseElevation: 2475 });
+  assert.deepEqual(pointFromParams(new URLSearchParams('lat=45.98&lon=7.73')), { lat: 45.98, lon: 7.73, name: '', baseElevation: undefined });
+  assert.equal(pointFromParams(new URLSearchParams('lat=95&lon=7.73')), null);
+  assert.equal(pointFromParams(new URLSearchParams('lat=abc&lon=7')), null);
+  assert.equal(pointFromParams(new URLSearchParams('')), null);
 });

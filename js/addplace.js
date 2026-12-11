@@ -9,6 +9,7 @@ import {
   regionName,
   regionFromGeocoding,
   regionFromNominatim,
+  pointFromParams,
   nameFromNominatim,
   gridPoints,
   proposeElevations,
@@ -358,7 +359,10 @@ export function renderAddPage(app, params, { onSaved, onDeleted, favorites = [] 
   </div>`;
   document.getElementById('add-page').dataset.key = key;
   if (sel) showForm(false);
-  setupMap(editing ? [editing.lat, editing.lon] : null);
+  // Link da un'altra app (Traccia): punto già scelto, il form delle quote si compila da solo.
+  const link = editing ? null : pointFromParams(params);
+  const mapReady = setupMap(editing ? [editing.lat, editing.lon] : link ? [link.lat, link.lon] : null);
+  if (link) mapReady.then(() => { if (document.getElementById('add-page')?.dataset.key === key) pick(link); });
 
   // Ricerca con piccola attesa mentre si scrive.
   let results = [];

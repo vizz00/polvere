@@ -71,6 +71,19 @@ export function regionFromNominatim(address = {}) {
   return REGION_OPTIONS.some((o) => o.code === cc) ? cc : 'ALTRO';
 }
 
+/**
+ * Punto da un link, per esempio da Traccia: #/aggiungi?lat=45.98&lon=7.73&quota=2475&nome=Cervinia.
+ * Ritorna { lat, lon, name, baseElevation } oppure null se mancano o non sono valide le coordinate.
+ */
+export function pointFromParams(params) {
+  const num = (k) => (params.get(k) == null || params.get(k) === '' ? NaN : Number(params.get(k)));
+  const lat = num('lat'), lon = num('lon');
+  if (!(Math.abs(lat) <= 90) || !(Math.abs(lon) <= 180)) return null;
+  const q = num('quota');
+  const name = (params.get('nome') || '').trim().slice(0, 80);
+  return { lat, lon, name, baseElevation: Number.isFinite(q) ? q : undefined };
+}
+
 /** Nome leggibile del punto dalla risposta di Nominatim. */
 export function nameFromNominatim(data) {
   const a = data?.address || {};
