@@ -203,9 +203,10 @@ export function judgeDay(entry, i, home = null) {
   const homePts = near ? ADVICE.homeBonus : 0;
   // Fasce di viaggio: dentro lo stesso giudizio i posti si ordinano prima per fascia, poi per punteggio.
   // Fasce di neve fresca (3 giorni): l'app è "polvere", chi ha poca neve nuova scende sotto gli altri.
-  const snowTier = snow3 >= 15 ? 0 : snow3 >= 5 ? 1 : 2;
+  // Vento forte (40+ km/h) scende di una fascia, vento molto forte (50+) di due: neve spostata e creste scoperte.
+  const snowTier = (snow3 >= 15 ? 0 : snow3 >= 5 ? 1 : 2) + (wind != null && wind >= ADVICE.windStrong ? 1 : 0) + (wind != null && wind >= 50 ? 1 : 0);
   const band = drive == null || drive <= 120 ? 0 : drive <= 150 ? 1 : drive <= 180 ? 2 : 3;
-  const score = (pw?.score ?? 0) + Math.min(oldBase ?? 0, ADVICE.baseCap) / ADVICE.baseStep - (thin ? ADVICE.thinMalus : 0) - (layered ? ADVICE.layerMalus : 0) + topAdj - (snowOnly ? ADVICE.snowMalus : 0) - (wind != null && wind >= ADVICE.windStrong ? 4 : 0) + homePts - (w.bulletinMax >= 3 ? ADVICE.gradeMalus : 0);
+  const score = (pw?.score ?? 0) + Math.min(oldBase ?? 0, ADVICE.baseCap) / ADVICE.baseStep - (thin ? ADVICE.thinMalus : 0) - (layered ? ADVICE.layerMalus : 0) + topAdj - (snowOnly ? ADVICE.snowMalus : 0) - (wind != null && wind >= ADVICE.windStrong ? 6 : 0) + homePts - (w.bulletinMax >= 3 ? ADVICE.gradeMalus : 0);
   return { id: entry.id, name: entry.name, elev, verdict, score, near, band, snowTier, reasons: reasons.slice(0, 4), flags: flags.slice(0, 3), facts, summary: { snow3, windWord: windSum, windStrong: windTop >= ADVICE.windStrong, bulletin: bulSum }, bulletinMax: w.bulletinMax ?? null };
 }
 
