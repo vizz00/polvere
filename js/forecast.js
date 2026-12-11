@@ -81,7 +81,10 @@ async function fetchJson(url) {
     const res = await fetch(url, { signal: ctrl.signal });
     const raw = await res.json().catch(() => null);
     // Errore di Open-Meteo (risposta arrivata): si può riprovare con meno variabili.
-    if (!res.ok || raw?.error) throw Object.assign(new Error(`Open-Meteo: ${raw?.reason || res.status}`), { server: true });
+    if (!res.ok || raw?.error) {
+      const rate = res.status === 429 || /limit|too many/i.test(String(raw?.reason || ''));
+      throw Object.assign(new Error(`Open-Meteo: ${raw?.reason || res.status}`), { server: true, rate });
+    }
     return raw;
   } finally {
     clearTimeout(timer);
@@ -97,7 +100,8 @@ async function fetchForecast(points, days, pastDays = PAST_DAYS) {
     } catch (err) {
       lastErr = err;
       // Senza rete (o rete troppo lenta) riprovare non serve: si passa subito alla copia salvata.
-      if (!err.server) break;
+      // Se Open-Meteo dice "troppe richieste" meno variabili non aiutano: serve aspettare.
+      if (!err.server || err.rate) break;
     }
   }
   throw lastErr;
@@ -198,60 +202,113 @@ function assemble(points, points2, fetchedAt, stale) {
 
 // ---------- consiglio: molti posti, previsione leggera ----------
 
-const ADVICE_KEY = 'mm.advice.v1';
+const ADVICE_KEY = 'mm.advice.v2';
+try {
+  localStorage.removeItem('mm.advice.v1'); // copia unica per tutti i posti
+} catch {
+  /* ignorato */
+}
 const ADVICE_MAX_AGE_MS = 3 * 60 * 60 * 1000; // tre ore: i posti sono tanti, si scarica di rado
 const ADVICE_DAYS = 5;
 const ADVICE_PAST = 2;
-const ADVICE_CHUNK = 20; // posti per richiesta (indirizzo corto, risposta non enorme)
+const ADVICE_CHUNK = 12; // posti per richiesta (indirizzo corto, risposta non enorme)
+const ADVICE_TRIES = 3; // tentativi per ogni pezzo, con attesa crescente tra l'uno e l'altro
+const ADVICE_WAIT_MS = [2500, 7000];
 
-let adviceMemo = null;
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+// Chiave di un punto del consiglio: dalle coordinate, non dall'id (un pallino aperto cambia id ma non punto).
+const advKey = (p) => `${p.lat},${p.lon},${p.band},${p.elev},${p.ridge}`;
+
+let adviceMemo = null; // { [advKey]: { at, d } }
+
+function readAdviceSaved() {
+  if (adviceMemo) return adviceMemo;
+  try {
+    const s = JSON.parse(localStorage.getItem(ADVICE_KEY) || 'null');
+    adviceMemo = s && typeof s === 'object' && !Array.isArray(s) ? s : {};
+  } catch {
+    adviceMemo = {};
+  }
+  return adviceMemo;
+}
+
+/** Scarica un pezzo di posti; se Open-Meteo è occupato aspetta e riprova. Lancia solo dopo tutti i tentativi. */
+async function fetchAdviceChunk(chunk) {
+  let lastErr = null;
+  for (let t = 0; t < ADVICE_TRIES; t++) {
+    try {
+      const raw = await fetchForecast(chunk, ADVICE_DAYS, ADVICE_PAST);
+      return Array.isArray(raw) ? raw : [raw];
+    } catch (err) {
+      lastErr = err;
+      if (t < ADVICE_TRIES - 1) await sleep(ADVICE_WAIT_MS[t] ?? 7000);
+    }
+  }
+  throw lastErr;
+}
 
 /**
  * Previsione leggera (5 giorni, 2 passati) alla quota di metà (o di valle) di molti posti.
- * Restituisce { fetchedAt, stale, byPlace: { [id]: summary } }. Va a pezzi di 20 posti per volta;
- * senza rete usa l'ultima copia, anche vecchia.
+ * Restituisce { fetchedAt, stale, missing, byPlace: { [id]: summary } }.
+ * Si scarica a pezzi, uno dopo l'altro: un pezzo che fallisce non blocca gli altri, i suoi posti
+ * restano con l'ultima copia salvata (anche vecchia) o vuoti (`missing` = quanti). Ogni posto
+ * si salva da solo, così alla volta dopo si scaricano solo quelli che mancano.
  */
 export async function loadAdviceForecast(places, { force = false } = {}) {
-  // Ordine e chiave dalle coordinate, non dagli id: un pallino aperto diventa un posto con un altro id
-  // ma resta lo stesso punto, e la copia salvata vale ancora.
-  const points = buildPoints(places).sort((a, b) => a.lat - b.lat || a.lon - b.lon);
-  const key = points.map((p) => `${p.lat},${p.lon},${p.band},${p.elev},${p.ridge}`).join(';');
-  const fresh = (c) => c && c.key === key && Date.now() - c.fetchedAt < ADVICE_MAX_AGE_MS;
-  const toResult = (c, stale) => {
-    const byPlace = {};
-    points.forEach((p, i) => (byPlace[p.placeId] = splitPast(c.data[i])));
-    return { fetchedAt: c.fetchedAt, stale, byPlace };
-  };
-  let saved = adviceMemo;
-  if (!saved) {
+  const points = buildPoints(places);
+  const saved = readAdviceSaved();
+  const now = Date.now();
+  const isFresh = (p) => saved[advKey(p)] && now - saved[advKey(p)].at < ADVICE_MAX_AGE_MS;
+  const todo = force ? points : points.filter((p) => !isFresh(p));
+  // Un solo posto per coordinate (due posti sullo stesso punto condividono la richiesta).
+  const unique = [...new Map(todo.map((p) => [advKey(p), p])).values()].sort((a, b) => a.lat - b.lat || a.lon - b.lon);
+
+  let anyOk = !unique.length;
+  let failed = 0;
+  for (let i = 0; i < unique.length; i += ADVICE_CHUNK) {
+    const chunk = unique.slice(i, i + ADVICE_CHUNK);
     try {
-      saved = JSON.parse(localStorage.getItem(ADVICE_KEY) || 'null');
-    } catch {
-      saved = null;
+      const list = await fetchAdviceChunk(chunk);
+      const at = Date.now();
+      chunk.forEach((p, k) => {
+        const d = compactPoint(list[k], p.elev, p.ridge);
+        if (d) saved[advKey(p)] = { at, d };
+      });
+      anyOk = true;
+    } catch (err) {
+      console.error(err);
+      failed += chunk.length;
     }
+    // Una pausa tra un pezzo e l'altro: Open-Meteo limita le richieste al minuto.
+    if (i + ADVICE_CHUNK < unique.length) await sleep(400);
   }
-  if (!force && fresh(saved)) return toResult(saved, false);
+
+  // Solo i punti ancora in elenco (o scaricati poco fa) restano salvati; il resto del vecchio si butta dopo 3 giorni.
+  const keep = Date.now() - 3 * 24 * 3600 * 1000;
+  for (const k of Object.keys(saved)) if (saved[k].at < keep) delete saved[k];
+  adviceMemo = saved;
   try {
-    const parts = [];
-    for (let i = 0; i < points.length; i += ADVICE_CHUNK) parts.push(points.slice(i, i + ADVICE_CHUNK));
-    const raws = await Promise.all(parts.map((c) => fetchForecast(c, ADVICE_DAYS, ADVICE_PAST)));
-    const data = [];
-    parts.forEach((chunk, k) => {
-      const list = Array.isArray(raws[k]) ? raws[k] : [raws[k]];
-      chunk.forEach((p, i) => data.push(compactPoint(list[i], p.elev, p.ridge)));
-    });
-    const c = { key, fetchedAt: Date.now(), data };
-    adviceMemo = c;
-    try {
-      localStorage.setItem(ADVICE_KEY, JSON.stringify(c));
-    } catch {
-      /* spazio pieno: resta in memoria */
-    }
-    return toResult(c, false);
-  } catch (err) {
-    if (saved?.key === key) return toResult(saved, true);
-    throw err;
+    localStorage.setItem(ADVICE_KEY, JSON.stringify(saved));
+  } catch {
+    /* spazio pieno: resta in memoria */
   }
+
+  const byPlace = {};
+  let oldest = Infinity;
+  let missing = 0;
+  let stale = false;
+  for (const p of points) {
+    const e = saved[advKey(p)];
+    if (!e) {
+      missing++;
+      continue;
+    }
+    byPlace[p.placeId] = splitPast(e.d);
+    oldest = Math.min(oldest, e.at);
+    if (Date.now() - e.at >= ADVICE_MAX_AGE_MS) stale = true;
+  }
+  if (!Object.keys(byPlace).length) throw new Error(anyOk ? 'Nessun dato' : 'Open-Meteo non risponde');
+  return { fetchedAt: oldest, stale: stale && failed > 0, missing, failed, byPlace };
 }
 
 // ---------- dettaglio di un posto: 10 giorni, una sola quota ----------

@@ -415,7 +415,13 @@ async function ensureAdvice(force = false) {
       loadAvalanche(places, { force, store: 'mm.avalanche-advice.v1' }).catch(() => null),
       loadStations().catch(() => null), // senza stazioni resta la stima dalla neve recente
     ]);
-    state.advice = { key, loading: false, error: null, data, aval, stations: st?.stations || null, places, at: Date.now() };
+    // Se alcuni posti non si sono scaricati si mostra il resto e si riprova da soli dopo un minuto
+    // (solo i mancanti, gli altri sono già salvati), per tre volte al massimo.
+    const partial = data.failed > 0;
+    const tries = partial && a?.key === key ? (a.tries || 0) + 1 : partial ? 1 : 0;
+    const retryLater = partial && tries <= 3;
+    state.advice = { key, loading: false, error: null, data, aval, stations: st?.stations || null, places, tries, at: retryLater ? Date.now() - ADVICE_REFRESH_MS + 60000 : Date.now() };
+    if (retryLater) setTimeout(() => { if (location.hash.startsWith('#/consiglio')) ensureAdvice(); }, 62000);
   } catch (err) {
     console.error(err);
     state.advice = { ...(state.advice || {}), key, loading: false, error: 'Non riesco a scaricare le previsioni.' };
@@ -487,7 +493,10 @@ function renderAdvice() {
     };
     const none = !day.vai.length && !day.cautela.length ? '<p class="adv-none">Per questo giorno nessun posto è consigliabile.</p>' : '';
     const stale = a.data.stale ? `<p class="status stale">Senza rete: dati di ${timeAgo(a.data.fetchedAt)}</p>` : '';
-    body = `${stale}${storm}
+    const partial = a.data.failed > 0
+      ? `<p class="status stale">${a.data.missing ? `${a.data.missing} posti non si sono ancora scaricati` : 'Alcuni posti sono con dati meno recenti'}.${(a.tries || 0) <= 3 ? ' Riprovo tra poco.' : ' <button type="button" class="btn" data-advice-retry>Riprova</button>'}</p>`
+      : '';
+    body = `${stale}${partial}${storm}
       <div class="adv-days" role="tablist" aria-label="Giorno">${tabs}</div>
       <p class="adv-legend">Tra parentesi, neve e vento di: due giorni prima, il giorno prima, il giorno scelto.</p>
       ${ADVICE_GROUPS.map(group).join('')}${none}
