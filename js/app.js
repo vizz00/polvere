@@ -16,7 +16,7 @@ import { evaluateWindows, statusLabel, SECTORS, RULES } from './window.js';
 import { renderSeason } from './season-view.js';
 import { buildAdvice, dayLabel, advicePlaces, stationBase } from './advice.js';
 import { PRESETS } from './presets.js';
-import { slug } from './geo.js';
+import { slug, pointFromParams } from './geo.js';
 import { savePlace } from './myplaces.js';
 import { loadStations, nearStations, minutesAgo, snowDepth } from './stations.js';
 import { exportLink, readCode, mergeImport, transferPage } from './transfer.js';
@@ -68,7 +68,22 @@ function timeAgo(ts) {
   return new Date(ts).toLocaleString('it-IT', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 }
 
-const placeById = (id) => PLACES.find((p) => p.id === id);
+// Punto temporaneo da un link (es. da Traccia): #/posto/punto?lat=..&lon=..&quota=..&nome=..
+// Si vedono le previsioni a quella quota senza salvare niente tra i posti.
+const TEMP_ID = 'punto';
+const placeById = (id) => PLACES.find((p) => p.id === id) || (state.temp?.id === id ? state.temp : null);
+function ensureTemp(params) {
+  const p = pointFromParams(params);
+  if (!p) return false;
+  const ele = Number.isFinite(p.baseElevation) ? Math.round(p.baseElevation) : 2000;
+  const key = `${p.lat}|${p.lon}|${ele}`;
+  if (state.temp?.key !== key) {
+    state.temp = { id: TEMP_ID, key, temp: true, single: true, name: p.name || `Punto a ${ele} m`, lat: p.lat, lon: p.lon, elevations: { valle: ele }, region: 'ALTRO', regionName: 'Altra zona' };
+    queueMicrotask(() => refresh(false));
+  }
+  return true;
+}
+const saveLinkOf = (place) => `#/aggiungi?lat=${place.lat}&lon=${place.lon}&quota=${place.elevations.valle}${place.name && !/^Punto/.test(place.name) ? `&nome=${encodeURIComponent(place.name)}` : ''}`;
 const isFav = (id) => state.prefs.favorites.includes(id);
 // I miei posti: tutti quelli cercati o aggiunti (state.prefs.places); quelli con la stella stanno in alto.
 const inList = (id) => state.prefs.places.includes(id);
@@ -522,7 +537,7 @@ async function refresh(force = false) {
   state.error = null;
   ptr.classList.add('spinning');
   render();
-  const mine = myPlaces();
+  const mine = [...myPlaces(), ...(state.temp ? [state.temp] : [])];
   // All'apertura si mostra subito l'ultima previsione salvata (con la sua età) mentre arriva quella nuova.
   if (!state.forecast && mine.length) {
     state.forecast = cachedForecast(mine);
@@ -1159,7 +1174,7 @@ function renderDetail(id, params) {
   const place = placeById(id);
   if (!place) return renderNotFound();
   // Un posto aperto da un link e non ancora nell'elenco ci entra: serve per scaricare la sua previsione.
-  if (!inList(id)) {
+  if (!inList(id) && !place.temp) {
     state.prefs = { ...state.prefs, places: [...state.prefs.places, id] };
     savePrefs(state.prefs);
     queueMicrotask(() => refresh(false));
@@ -1178,14 +1193,14 @@ function renderDetail(id, params) {
     <div class="detail-head">
       <h1 class="page-title">${esc(place.name)}</h1>
       <div class="head-actions">${
-        `<div class="menu"><button type="button" class="info-btn" data-menu aria-haspopup="true" aria-expanded="${state.menu}" aria-label="Altre azioni" title="Altre azioni">⋯</button>${
+        place.temp ? `<a class="btn ghost save-temp" href="${esc(saveLinkOf(place))}">Salva nei miei posti</a>` : `<div class="menu"><button type="button" class="info-btn" data-menu aria-haspopup="true" aria-expanded="${state.menu}" aria-label="Altre azioni" title="Altre azioni">⋯</button>${
           state.menu
             ? `<div class="menu-list" role="menu">${
                 `<a role="menuitem" href="#/aggiungi?modifica=${place.id}">Modifica</a>`
               }<button type="button" role="menuitem" class="menu-danger" data-remove-place="${place.id}">Elimina</button></div>`
             : ''
         }</div>`
-      }<a class="cam-btn" href="${esc(webcamUrl(place))}" target="_blank" rel="noopener" aria-label="Webcam vicine" title="Webcam vicine">${WEBCAM_ICON}</a>${favButton(place)}</div>
+      }<a class="cam-btn" href="${esc(webcamUrl(place))}" target="_blank" rel="noopener" aria-label="Webcam vicine" title="Webcam vicine">${WEBCAM_ICON}</a>${place.temp ? '' : favButton(place)}</div>
     </div>
     ${place.single ? `<p class="place-sub">Quota ${place.elevations.valle} m</p>` : ''}
     ${place.single ? '' : `<div class="toolbar">${bandSwitch(place)}</div>`}
@@ -1340,6 +1355,7 @@ function renderRoute() {
     else a.removeAttribute('aria-current');
   });
 
+  if (!(r.tab === 'posto' && r.id === TEMP_ID)) state.temp = null;
   // Il radar occupa tutto lo schermo; quando si cambia scheda la mappa viene chiusa.
   document.body.classList.toggle('radar-mode', r.tab === 'radar');
   if (r.tab !== 'radar') unmountRadar();
@@ -1349,6 +1365,7 @@ function renderRoute() {
     case 'panoramica':
       return renderOverview();
     case 'posto':
+      if (r.id === TEMP_ID && !ensureTemp(r.params)) return renderNotFound();
       return renderDetail(r.id, r.params);
     case 'aggiungi':
       return renderAddPage(app, r.params, { onSaved: placeSaved, onDeleted: placeDeleted, favorites: state.prefs.favorites });
