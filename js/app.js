@@ -501,7 +501,7 @@ function renderAdvice() {
 
 async function refreshAvalanche(force = false) {
   try {
-    state.aval = await loadAvalanche(myPlaces(), { force });
+    state.aval = await loadAvalanche([...myPlaces(), ...(state.temp ? [state.temp] : [])], { force });
   } catch (err) {
     console.error(err);
   }
