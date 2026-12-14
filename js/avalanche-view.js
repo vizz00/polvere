@@ -4,6 +4,7 @@ import { DANGER, SITUAZIONI_TIPO, SITUAZIONE_TIPO_URL, romeDate, isAineva, ainev
 import { roseSvg } from './rose.js';
 import { REGIONS } from './places.js';
 import { overviewSection } from './avalanche-overview.js';
+import { agoText } from './stations.js';
 
 const esc = (s) =>
   String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -74,8 +75,15 @@ export function avalBadge(place, aval) {
   </a>`;
 }
 
-const metaLine = (s) =>
-  `<p class="aval-meta">Pubblicato ${esc(when(s.publicationTime))}${s.provider ? ` da ${esc(s.provider)}` : ''}${
+// Età del bollettino: "4 h fa"; in evidenza se più vecchio di 30 ore o già scaduto.
+function pubAge(ts, validTo, archive) {
+  if (archive || !ts) return esc(when(ts));
+  const min = Math.round((Date.now() - Date.parse(ts)) / 60000);
+  const old = min > 30 * 60 || (validTo && Date.parse(validTo) < Date.now());
+  return `<span class="age${old ? ' age-old' : ''}" title="${esc(when(ts))}${old ? ' · bollettino non recente' : ''}">${esc(agoText(min))}</span>`;
+}
+const metaLine = (s, archive = false) =>
+  `<p class="aval-meta">Pubblicato ${pubAge(s.publicationTime, s.validTo, archive)}${s.provider ? ` da ${esc(s.provider)}` : ''}${
     s.unscheduled ? ' (aggiornamento straordinario)' : ''
   } · valido fino a ${esc(when(s.validTo))}</p>`;
 const sameMeta = (a, b) =>
@@ -131,7 +139,7 @@ function detailsBlock(s) {
   return `<details class="aval-more"><summary>Dettagli</summary><div class="aval-more-body">${parts.join('')}</div></details>`;
 }
 
-function dayBlock(title, s, place, day, { meta = true } = {}) {
+function dayBlock(title, s, place, day, { meta = true, archive = false } = {}) {
   const periods = s.periods
     .map(
       (p) => `${s.periods.length > 1 ? `<p class="aval-period">${esc(p.label)}</p>` : ''}
@@ -163,7 +171,7 @@ function dayBlock(title, s, place, day, { meta = true } = {}) {
     ${patternLine(s)}
     ${detailsBlock(s)}
     </div>${img}</div>
-    ${meta ? metaLine(s) : ''}
+    ${meta ? metaLine(s, archive) : ''}
   </div>`;
 }
 
@@ -182,13 +190,13 @@ export function avalPlaceBlock(place, aval, { archive = false, heading = null } 
     // Oggi e domani vengono quasi sempre dallo stesso bollettino: pubblicazione e validità una volta sola.
     const once = entry.today && entry.tomorrow && sameMeta(entry.today, entry.tomorrow);
     const today = entry.today
-      ? dayBlock(`${prefix}${esc(longDay(aval.today))}`, entry.today, place, aval.today, { meta: !once })
+      ? dayBlock(`${prefix}${esc(longDay(aval.today))}`, entry.today, place, aval.today, { meta: !once, archive })
       : `<div class="aval-day"><p class="aval-title">${prefix}${esc(longDay(aval.today))}</p>
          <p class="muted">Nessun bollettino pubblicato per questa zona${archive ? ' in quel giorno' : ' oggi (fuori stagione o non ancora uscito)'}.</p></div>`;
     const tomorrow = entry.tomorrow
-      ? dayBlock(`Domani, ${esc(longDay(aval.tomorrow))}`, entry.tomorrow, place, aval.tomorrow, { meta: !once })
+      ? dayBlock(`Domani, ${esc(longDay(aval.tomorrow))}`, entry.tomorrow, place, aval.tomorrow, { meta: !once, archive })
       : '';
-    body = today + tomorrow + (once ? metaLine(entry.today) : '');
+    body = today + tomorrow + (once ? metaLine(entry.today, archive) : '');
   }
   const zone = entry?.zone;
   return `<section class="aval-place" id="valanghe-${esc(place.id)}">
