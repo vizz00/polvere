@@ -18,7 +18,7 @@ import { buildAdvice, dayLabel, advicePlaces, stationBase } from './advice.js';
 import { PRESETS } from './presets.js';
 import { slug, pointFromParams } from './geo.js';
 import { savePlace } from './myplaces.js';
-import { loadStations, nearStations, minutesAgo, snowDepth } from './stations.js';
+import { loadStations, nearStations, minutesAgo, agoText, snowDepth } from './stations.js';
 import { exportLink, readCode, mergeImport, transferPage } from './transfer.js';
 
 const app = document.getElementById('app');
@@ -1007,7 +1007,7 @@ function stationsBlock(place) {
       const snow = s.snow == null ? null : Math.max(0, s.snow);
       const lvl = g >= 70 ? 'st-hi' : g >= 50 ? 'st-mid' : '';
       return `<div class="st-row${old ? ' st-old' : ''}">
-        <span class="st-name">${esc(stationName(s.n))}<small>${Math.round(s.alt)} m${ago != null ? ` · ${ago < 1 ? 'adesso' : ago < 60 ? `${ago} min fa` : `${Math.round(ago / 60)} h fa`}` : ''}</small></span>
+        <span class="st-name">${esc(stationName(s.n))}<small>${Math.round(s.alt)} m${ago != null ? ` · <span class="age${old ? ' age-old' : ''}" title="${old ? 'Dato vecchio: la stazione non trasmette da un po\'' : 'Ora della lettura'}">${agoText(ago)}</span>` : ''}</small></span>
         <span class="st-w ${lvl}" title="Vento medio / raffica${s.gmax != null ? `, raffica massima di oggi ${Math.round(s.gmax)} km/h` : ''}">${windArrow(s.dir)}<b>${fmtN(s.avg)}</b><span class="st-g">/${fmtN(s.avg == null && s.gust == null ? null : g)}</span><small>km/h</small></span>
         <span class="st-t" title="Temperatura">${s.t == null ? '–' : `${s.t.toFixed(1).replace('.', ',')}°`}</span>
         <span class="st-s" title="Neve al suolo">${snow == null ? '' : `<b>${Math.round(snow)}</b><small>cm</small>`}</span>

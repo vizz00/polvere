@@ -58,3 +58,12 @@ export function minutesAgo(ts, now = Date.now()) {
   if (!m) return null;
   return Math.round((now - new Date(+m[1], +m[2] - 1, +m[3], +m[4], +m[5]).getTime()) / 60000);
 }
+
+// Età leggibile: "adesso", "12 min fa", "4 h fa", "2 g fa".
+export function agoText(min) {
+  if (min == null) return '';
+  if (min < 1) return 'adesso';
+  if (min < 60) return `${min} min fa`;
+  if (min < 48 * 60) return `${Math.round(min / 60)} h fa`;
+  return `${Math.round(min / 1440)} g fa`;
+}
