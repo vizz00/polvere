@@ -92,9 +92,9 @@ function formHtml(loading) {
     <div class="elevs elevs-1">${input('quota', 'Quota', e.valle)}</div>
     <p class="hint">${
       loading
-        ? 'Calcolo le quote dal modello del terreno…'
+        ? 'Calcolo delle quote in corso…'
         : sel.elevNote ||
-          `<span class="hint-3">Proposte in automatico: valle è la quota del punto scelto, cima il punto più alto entro ${RADIUS_KM} km, metà sta in mezzo. Correggile se il tuo itinerario è diverso.</span><span class="hint-1">Una quota sola, per posti in pianura o in città (es. casa): la quota del punto scelto.</span>`
+          `<span class="hint-3">Quote proposte: valle è il punto scelto, cima il punto più alto entro ${RADIUS_KM} km, metà sta in mezzo. Correggile se il tuo itinerario è diverso.</span><span class="hint-1">Una quota sola, per posti in pianura o in città (es. casa): la quota del punto scelto.</span>`
     }</p>
     <p class="form-error" role="alert" hidden></p>
     <div class="form-actions">
@@ -172,8 +172,8 @@ async function pick({ lat, lon, name, region, regionName: rName, baseElevation, 
   if (!id && sel.elevations) sel.single = sel.elevations.cima - sel.elevations.valle < 300;
   if (!samples) {
     sel.elevNote = sel.elevations
-      ? 'Non riesco a leggere il terreno attorno: ho messo solo la quota del paese. Correggi metà e cima.'
-      : 'Non riesco a calcolare le quote (sei senza rete?): inseriscile a mano.';
+      ? 'Terreno non leggibile: c\'è solo la quota del paese. Correggi metà e cima.'
+      : 'Quote non calcolate (senza rete?). Inseriscile a mano.';
   }
   showForm(false);
 }
@@ -305,7 +305,7 @@ async function setupMap(center) {
       });
     });
   } catch {
-    if (note) note.textContent = 'La mappa non si carica (sei senza rete?). Puoi comunque cercare per nome.';
+    if (note) note.textContent = 'Mappa non disponibile (senza rete?). Puoi cercare per nome.';
   }
 }
 
@@ -375,7 +375,7 @@ export function renderAddPage(app, params, { onSaved, onDeleted, favorites = [] 
     if (text.length < 2) return showResults([]);
     timer = setTimeout(async () => {
       const mine = ++q;
-      showResults([], 'Cerco…');
+      showResults([], 'Ricerca…');
       try {
         const list = await searchPlaces(text);
         if (mine !== q) return;
@@ -383,7 +383,7 @@ export function renderAddPage(app, params, { onSaved, onDeleted, favorites = [] 
         if (list.length) showResults(list);
         else showResults([], 'Nessuna località trovata. Prova con un altro nome o tocca la mappa.');
       } catch {
-        if (mine === q) showResults([], 'Ricerca non disponibile (sei senza rete?).');
+        if (mine === q) showResults([], 'Ricerca non disponibile (senza rete?).');
       }
     }, 300);
   });

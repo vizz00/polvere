@@ -413,7 +413,7 @@ export async function loadAvalanche(places, { force = false, day = null, store =
         anyOk = true;
       } catch (err) {
         console.error(err);
-        entry.error = 'Non riesco a scaricare il bollettino.';
+        entry.error = 'Bollettino non scaricato.';
       }
     }),
   );
