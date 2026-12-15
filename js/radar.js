@@ -13,14 +13,14 @@ const LAYERS = [
     label: 'Neve fresca',
     overlay: 'snowAccu',
     level: 'surface',
-    text: 'Neve nuova che si accumula nel periodo scelto in basso sulla mappa.',
+    text: 'Neve nuova accumulata nel periodo scelto in basso sulla mappa.',
   },
   {
     id: 'rain',
     label: 'Pioggia/neve',
     overlay: 'rain',
     level: 'surface',
-    text: 'Precipitazione prevista ora per ora. I fiocchi sono neve, le gocce pioggia.',
+    text: 'Precipitazioni previste ora per ora. Fiocchi: neve. Gocce: pioggia.',
   },
   {
     id: 'wind',
@@ -34,7 +34,7 @@ const LAYERS = [
     label: 'Raffiche',
     overlay: 'gust',
     level: 'surface',
-    text: 'Le punte di vento vicino al suolo, più forti del vento medio. Contano per impianti chiusi e per stare in vetta.',
+    text: 'Punte di vento vicino al suolo, più forti del vento medio. Decidono se gli impianti chiudono e come si sta in vetta.',
   },
   {
     id: 'radar',
@@ -42,7 +42,7 @@ const LAYERS = [
     overlay: 'radar',
     product: 'radar',
     level: 'surface',
-    text: 'Quello che sta cadendo adesso e nelle ultime 2 ore, misurato dai radar (non è una previsione). Utile per capire se sta nevicando o piovendo ora. Nelle valli le montagne possono nascondere le precipitazioni basse.',
+    text: 'Precipitazioni di adesso e delle ultime 2 ore, misurate dai radar. Non è una previsione. Nelle valli le montagne possono nascondere quelle basse.',
   },
 ];
 

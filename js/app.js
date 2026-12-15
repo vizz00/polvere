@@ -251,8 +251,8 @@ const sg = (st) => `<span class="win legend win-${st}" aria-hidden="true"></span
 // Ogni fattore è una riga con il suo segno; la spiegazione si apre toccandola.
 const HELP_FACTORS = [
   ['neve', 'Neve fresca', `${sg('avvisi')} ${sg('chiusa')}`, `
-    <p>La neve appena caduta non è ancora legata al manto sottostante: il pericolo è massimo durante e subito dopo la nevicata, poi la neve si assesta e si lega. Per questo sommiamo la neve di oggi e di ieri per intero e quella di 2 giorni fa per metà.</p>
-    <p>Quanta neve è troppa dipende da come è caduta (SLF). Con vento forte (40 km/h o più) la neve arriva pressata in lastre su un fondo che non la tiene. Con gran freddo (sotto −7 °C) i primi centimetri restano leggeri e si legano male. Con vento debole e temperature vicine a 0 °C la neve si lega in fretta. Conta solo il vento dei giorni in cui nevicava.</p>
+    <p>La neve appena caduta non è ancora legata al manto sottostante. Il pericolo è massimo durante e subito dopo la nevicata, poi la neve si assesta. Per questo sommiamo la neve di oggi e di ieri per intero e quella di 2 giorni fa per metà.</p>
+    <p>Quanta neve è troppa dipende da come è caduta (SLF). Con vento forte (40 km/h o più) la neve si pressa in lastre su un fondo che non la tiene. Con gran freddo (sotto −7 °C) i primi centimetri restano leggeri e si legano male. Con vento debole e temperature vicine a 0 °C la neve si lega in fretta. Conta solo il vento dei giorni di nevicata.</p>
     <table class="win-tab"><thead><tr><th>Come è caduta</th><th>${sg('aperta')}</th><th>${sg('avvisi')}</th><th>${sg('chiusa')}</th></tr></thead><tbody>
       <tr><td>vento forte o gran freddo</td><td>&lt; 10 cm</td><td>10–20</td><td>&gt; 20</td></tr>
       <tr><td>vento medio (20–40 km/h)</td><td>&lt; 20 cm</td><td>20–30</td><td>&gt; 30</td></tr>
@@ -260,23 +260,23 @@ const HELP_FACTORS = [
     </tbody></table>
     <p>Dopo 5 o più giorni secchi la superficie della neve vecchia diventa incoerente e la neve nuova ci si lega male: in quel caso bastano 10 cm per ${sg('avvisi')}.</p>`],
   ['accumuli', 'Vento e accumuli', sg('avvisi'), `
-    <p>Il vento solleva la neve soffice dai versanti esposti e la deposita su quelli riparati, dietro creste, nei canali e nelle conche. Gli accumuli sembrano neve bella ma possono staccarsi al passaggio di uno sciatore.</p>
+    <p>Il vento toglie la neve soffice dai versanti esposti e la deposita su quelli riparati: dietro le creste, nei canali, nelle conche. Gli accumuli sembrano neve bella ma possono staccarsi al passaggio di uno sciatore.</p>
     <p>Avvisiamo quando oggi o ieri il vento in cresta (alla quota della cima) supera 30 km/h e ci sono almeno 10 cm di neve soffice (neve degli ultimi 7 giorni, azzerata da pioggia, una notte senza gelo o una massima di +3 °C). Si caricano i versanti opposti al vento e i due accanto, colorati sulla rosa. Se il bollettino segnala neve ventata, la rosa mostra i suoi versanti. Se hai scelto i tuoi versanti e il vento non li carica, la riga resta senza segno.</p>`],
   ['pioggia', 'Pioggia', sg('chiusa'), `
-    <p>Almeno 2 mm di pioggia alla quota del posto. L'acqua entra nel manto, lo appesantisce e scioglie i legami tra i cristalli: la neve bagnata si stacca facilmente, su tutti i versanti.</p>`],
+    <p>Almeno 2 mm di pioggia alla quota del posto. L'acqua entra nel manto, lo appesantisce e scioglie i legami tra i cristalli. La neve bagnata si stacca facilmente, su tutti i versanti.</p>`],
   ['rigelo', 'Notte senza gelo', sg('chiusa'), `
-    <p>La notte resta sopra 2 °C, oppure sopra 0 °C con cielo coperto. Se la neve non gela di notte non si forma la crosta portante del mattino: è molle e instabile già dalle prime ore.</p>`],
+    <p>La notte resta sopra 2 °C, oppure sopra 0 °C con cielo coperto. Senza gelo notturno non si forma la crosta portante del mattino: la neve è molle e instabile già dalle prime ore.</p>`],
   ['sole', 'Primo sole dopo la nevicata', sg('avvisi'), `
-    <p>Almeno 10 cm nei 2 giorni prima e oggi cielo sereno con massima sopra 0 °C. Il primo riscaldamento forte fa partire molte valanghe spontanee (SLF): meglio uscire presto e scendere prima che il sole scaldi i versanti a sud, est e ovest.</p>`],
+    <p>Almeno 10 cm nei 2 giorni prima e oggi cielo sereno con massima sopra 0 °C. Il primo riscaldamento forte fa partire molte valanghe spontanee (SLF). Esci presto e scendi prima che il sole scaldi i versanti a sud, est e ovest.</p>`],
   ['bollettino', 'Bollettino valanghe', `${sg('avvisi')} ${sg('chiusa')}`, `
-    <p>Quando c'è (oggi e domani) decide lui il segno del giorno: grado 4 o 5 ${sg('chiusa')}, grado 3 almeno ${sg('avvisi')}. I nostri segnali restano nell'elenco perché sono più precisi sul posto, ma con il bollettino arrivano al massimo a ${sg('avvisi')}. Dopodomani il bollettino non c'è: decidono i nostri segnali e il pallino verde è pieno a metà.</p>`],
+    <p>Quando c'è (oggi e domani) il bollettino decide il segno del giorno: grado 4 o 5 ${sg('chiusa')}, grado 3 almeno ${sg('avvisi')}. I nostri segnali restano nell'elenco perché sono più precisi sul posto, ma con il bollettino arrivano al massimo a ${sg('avvisi')}. Dopodomani il bollettino non c'è: decidono i nostri segnali e il pallino verde è pieno a metà.</p>`],
   ['meteo', 'Meteo', `${sg('aperta')} ${sg('meteo')}`, `
     <p>Senza pericoli il giorno è ${sg('aperta')} se il meteo è buono per uscire, altrimenti ${sg('meteo')}. Servono sole (nuvole sotto il 40%), vento sotto 30 km/h e zero termico sotto la quota.</p>`],
   ['modelli', 'Modelli d’accordo', '', `
-    <p>Per neve, vento e pioggia usiamo il valore su cui i modelli meteo sono d'accordo: mettiamo i modelli in fila, togliamo quelli lontani dal gruppo (più di 15 km/h di vento, più di metà della neve o della pioggia) e facciamo la media degli altri. Un modello che prevede da solo un valore molto diverso non conta. Se i modelli si dividono a metà, per prudenza conta il gruppo più alto.</p>`],
+    <p>Per neve, vento e pioggia usiamo il valore su cui i modelli sono d'accordo: togliamo quelli lontani dal gruppo (più di 15 km/h di vento, più di metà della neve o della pioggia) e facciamo la media degli altri. Un modello isolato non conta. Se i modelli si dividono a metà, per prudenza vale il gruppo più alto.</p>`],
 ];
 const windowHelp = () => `<div class="win-help">
-  <p>Per oggi, domani e dopodomani, alla quota del posto, controlliamo i pericoli qui sotto. Ogni pericolo trovato è una riga con il suo segno; il giorno prende il più grave: ${sg('chiusa')} pericolo, ${sg('avvisi')} attenzione. Senza pericoli ${sg('aperta')} se il meteo è buono, ${sg('meteo')} se non lo è. Più in là la previsione è troppo incerta per giudicare il pericolo. Le regole valgono per pendii ripidi, sopra 30°: su pendii poco ripidi il pericolo è più basso. Tocca un fattore per la spiegazione.</p>
+  <p>Per oggi, domani e dopodomani, alla quota del posto, controlliamo i pericoli elencati sotto. Ogni pericolo è una riga con il suo segno e il giorno prende il più grave: ${sg('chiusa')} pericolo, ${sg('avvisi')} attenzione. Senza pericoli ${sg('aperta')} se il meteo è buono, ${sg('meteo')} se non lo è. Più avanti la previsione è troppo incerta. Le regole valgono per pendii sopra i 30°; sotto, il pericolo è più basso. Tocca un fattore per la spiegazione.</p>
   <div class="help-list">${HELP_FACTORS.map(([id, name, signs, body]) => `<details class="help-item" data-open-key="help|${id}" ${openDays.has(`help|${id}`) ? 'open' : ''}>
     <summary><span class="help-name">${name}</span><span class="help-signs">${signs}</span><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></summary>
     <div class="help-body">${body}</div></details>`).join('')}</div>
@@ -383,14 +383,14 @@ function setHome(h) {
 }
 
 async function searchHome(q) {
-  state.homeSearch = { message: 'Cerco…' };
+  state.homeSearch = { message: 'Ricerca…' };
   render();
   try {
     const r = await fetch(`${GEOCODING}?name=${encodeURIComponent(q)}&count=5&language=it`);
     const j = await r.json();
     state.homeSearch = j.results?.length ? { results: j.results } : { message: 'Nessun risultato.' };
   } catch {
-    state.homeSearch = { message: 'Non riesco a cercare: serve la rete.' };
+    state.homeSearch = { message: 'Ricerca non disponibile: serve la rete.' };
   }
   render();
 }
@@ -424,7 +424,7 @@ async function ensureAdvice(force = false) {
     if (retryLater) setTimeout(() => { if (location.hash.startsWith('#/consiglio')) ensureAdvice(); }, 62000);
   } catch (err) {
     console.error(err);
-    state.advice = { ...(state.advice || {}), key, loading: false, error: 'Non riesco a scaricare le previsioni.' };
+    state.advice = { ...(state.advice || {}), key, loading: false, error: 'Previsioni non scaricate.' };
   }
   render();
 }
@@ -452,7 +452,7 @@ function renderAdvice() {
   if (!advice) {
     body = a?.error
       ? `<div class="notice error"><p>${esc(a.error)}</p><button type="button" class="btn" data-advice-retry>Riprova</button></div>`
-      : `<p class="loading">Scarico le previsioni di tutti i posti…</p>`;
+      : `<p class="loading">Caricamento previsioni dei posti…</p>`;
   } else {
     const sel = Math.min(state.adviceDay ?? 0, advice.days.length - 1);
     const day = advice.days[sel];
@@ -491,16 +491,16 @@ function renderAdvice() {
         : '';
       return `<section class="adv-group ${cls}"><h3>${title} <span class="adv-count">${list.length}</span></h3>${head.length ? `<ul>${head.map(item).join('')}</ul>` : ''}${more}</section>`;
     };
-    const none = !day.vai.length && !day.cautela.length ? '<p class="adv-none">Per questo giorno nessun posto è consigliabile.</p>' : '';
+    const none = !day.vai.length && !day.cautela.length ? '<p class="adv-none">Nessun posto consigliato per questo giorno.</p>' : '';
     const stale = a.data.stale ? `<p class="status stale">Senza rete: dati di ${timeAgo(a.data.fetchedAt)}</p>` : '';
     const partial = a.data.failed > 0
-      ? `<p class="status stale">${a.data.missing ? `${a.data.missing} posti non si sono ancora scaricati` : 'Alcuni posti sono con dati meno recenti'}.${(a.tries || 0) <= 3 ? ' Riprovo tra poco.' : ' <button type="button" class="btn" data-advice-retry>Riprova</button>'}</p>`
+      ? `<p class="status stale">${a.data.missing ? `${a.data.missing} posti ancora da scaricare` : 'Alcuni posti hanno dati meno recenti'}.${(a.tries || 0) <= 3 ? ' Nuovo tentativo tra poco.' : ' <button type="button" class="btn" data-advice-retry>Riprova</button>'}</p>`
       : '';
     body = `${stale}${partial}${storm}
       <div class="adv-days" role="tablist" aria-label="Giorno">${tabs}</div>
-      <p class="adv-legend">Tra parentesi, neve e vento di: due giorni prima, il giorno prima, il giorno scelto.</p>
+      <p class="adv-legend">Tra parentesi neve e vento di due giorni prima, del giorno prima e del giorno scelto.</p>
       ${ADVICE_GROUPS.map(group).join('')}${none}
-      <p class="adv-note">Un consiglio sulla neve e sul meteo, non un via libera: leggi sempre il bollettino valanghe e valuta sul posto. Sono tutti i posti della mappa e quelli che hai aggiunto, a quota di metà. Previsione aggiornata ${timeAgo(a.data.fetchedAt)}.</p>
+      <p class="adv-note">Giudizio su neve e meteo, non un via libera: leggi sempre il bollettino valanghe e valuta sul posto. Vengono considerati i posti della mappa e quelli che hai aggiunto, a quota metà. Previsione aggiornata ${timeAgo(a.data.fetchedAt)}.</p>
       ${homeBlock()}`;
   }
   app.innerHTML = `<h1 class="page-title">Dove andare</h1>${body}`;
@@ -561,7 +561,7 @@ async function refresh(force = false) {
     failed = true;
   }
   if (seq !== refreshSeq) return; // nel frattempo è partito un aggiornamento più recente
-  if (failed) state.error = 'Non riesco a scaricare le previsioni. Controlla la connessione e riprova.';
+  if (failed) state.error = 'Previsioni non scaricate. Controlla la connessione e riprova.';
   else state.forecast = fc;
   state.loading = false;
   ptr.classList.remove('spinning');
@@ -762,7 +762,7 @@ function snowCard(place, { detail = false } = {}) {
         <div class="sc-days">${cols}</div>
         ${detail ? `<p class="pw-legend"><span class="pw-k">Polvere · SLR</span>${infoBtn('powder')}</p>${
           state.info.powder
-            ? `<p class="info-text">Polvere: il rapporto neve/acqua (SLR) dice quanti cm di neve fa 1 mm d'acqua. 10:1 vuol dire 10 cm di neve per 1 mm. Lo calcoliamo da dove nascono i fiocchi: nelle nuvole sopra il posto, dove l'aria sale di più. Tra −12 e −18 °C crescono le stelle di neve, leggerissime; più caldo i fiocchi si brinano e pesano. Metodo NOAA (Cobb), al massimo 25:1. In grigio, il giorno dopo la nevicata: vale ancora se vento, caldo e pioggia non hanno rovinato la neve.</p>
+            ? `<p class="info-text">Il rapporto neve/acqua (SLR) dice quanti cm di neve fa 1 mm d'acqua: 10:1 sono 10 cm per 1 mm. Lo calcoliamo dove nascono i fiocchi, nelle nuvole sopra il posto. Tra −12 e −18 °C crescono stelle di neve leggerissime; più caldo i fiocchi si brinano e pesano. Metodo NOAA (Cobb), massimo 25:1. In grigio, il giorno dopo la nevicata: vale finché vento, caldo e pioggia non rovinano la neve.</p>
             <div class="slr-scale" aria-label="Scala del rapporto neve/acqua"><span class="slr-heavy"><b>&lt;9</b> pesante</span><span class="slr-mid"><b>9-12</b> media</span><span class="slr-light"><b>&gt;12</b> leggera</span></div>`
             : ''
         }` : ''}
@@ -885,14 +885,14 @@ function renderOverview() {
   if (state.error && !state.forecast) {
     body = `<div class="notice error"><p>${esc(state.error)}</p><button type="button" class="btn" data-retry>Riprova</button></div>`;
   } else if (!state.forecast) {
-    body = `<p class="loading">Scarico le previsioni dei modelli…</p>`;
+    body = `<p class="loading">Caricamento previsioni…</p>`;
   } else {
     body = favs.map(forecastCard).join('') + others.map(forecastCard).join('');
   }
   if (empty) {
     body = `<div class="empty">
       <p class="empty-title">Nessun posto, per ora</p>
-      <p>Cerca i posti dove vai a sciare: restano qui, con la neve prevista, il vento e i pericoli dei prossimi 3 giorni. Con la stella li tieni in alto.</p>
+      <p>Cerca i posti dove vai: restano qui con neve, vento e pericoli dei prossimi 3 giorni. La stella li tiene in alto.</p>
       <a class="btn" href="#/aggiungi">Cerca un posto</a>
       <a class="btn ghost" href="#/trasferisci">Li ho già su un altro dispositivo</a>
     </div>`;
@@ -917,11 +917,11 @@ function renderOverview() {
     </div>`}
     <details class="explain">
       <summary>Come leggere</summary>
-      <p>Accanto al nome: neve delle ultime 24 ore e totali dei prossimi 1-5 e 6-10 giorni. Per ogni giorno: massima, cielo, cm di neve, vento e, per i prossimi 3 giorni, il segno dei pericoli. I posti con la stella stanno in alto. In alto scegli l'ordine; con le frecce riordini quelli con la stella.</p>
-      <p>Polvere prossimi 3 giorni: in cima i posti con la neve fresca più bella tra oggi e dopodomani. Contano i cm caduti nel giorno e il giorno prima, ridotti se la neve è pesante, se c'è vento forte, caldo o pioggia. Solo analisi della neve: i pericoli non contano. Accanto alla quota: qualità e giorno migliore (Ottima, Buona, Discreta). A parità, conta la neve dei prossimi 5 giorni.</p>
+      <p>Accanto al nome: neve delle ultime 24 ore e totali a 1-5 e 6-10 giorni. Per ogni giorno: massima, cielo, cm di neve, vento e, nei prossimi 3 giorni, il segno dei pericoli. I posti con la stella stanno in alto. L'ordine si sceglie in alto; con le frecce riordini quelli con la stella.</p>
+      <p>Polvere prossimi 3 giorni: in cima i posti con la neve fresca migliore tra oggi e dopodomani. Contano i cm caduti nel giorno e il giorno prima, ridotti se la neve è pesante o se ci sono vento forte, caldo o pioggia. Conta solo la neve, non i pericoli. Accanto alla quota: qualità e giorno migliore (Ottima, Buona, Discreta). A parità, decide la neve dei prossimi 5 giorni.</p>
       <p>Neve stimata: mediana tra i modelli (${MODELS.map((m) => m.label).join(', ')}). Tieni il dito su un numero per l'intervallo tra i modelli. Dall'8° giorno restano solo ECMWF e GFS.</p>
       <p>Segno dei prossimi 3 giorni: <span class="win win-chiusa legend"></span> pericolo · <span class="win win-avvisi legend"></span> attenzione · <span class="win win-aperta legend"></span> nessun pericolo, meteo buono (<span class="win win-aperta win-nobul legend"></span> senza bollettino) · <span class="win win-meteo legend"></span> nessun pericolo, meteo non buono. Un pericolo conta più del meteo.</p>
-      <p>Quota di metà per tutti i posti; nella pagina del posto si sceglie valle, metà o cima. Vento: alla quota del posto, km/h e provenienza. Raffiche: vicino al suolo.</p>
+      <p>Quota di metà per tutti i posti; nella pagina del posto scegli valle, metà o cima. Vento: alla quota del posto, in km/h e con la provenienza. Raffiche: vicino al suolo.</p>
     </details>`;
 }
 
@@ -935,12 +935,12 @@ function favButton(place) {
 
 // step: distanza tra le righe dell'asse verticale (in base all'escursione); tick: testo con l'unità.
 const CHARTS = [
-  { id: 'snowTotal', help: "Neve nuova alla quota scelta: una barra ogni 3 ore, sotto ogni giorno il totale. Barra piena = mediana dei modelli (o il modello scelto); barra chiara dietro = il modello più nevoso.", label: 'Neve', unit: 'cm', min: 0, minSpan: 10, step: (r) => (r <= 40 ? 5 : r <= 80 ? 10 : 20), tick: (v) => `${v}cm` },
-  { id: 'wind', help: "Vento alla quota scelta (valle, metà o cima). Fascia = tra i modelli, linea = mediana, frecce = dove va il vento. Pillola sotto il giorno: vento medio e direzione.", label: 'Vento', unit: 'km/h', min: 0, minSpan: 40, bands: true, arrows: true, step: (r) => (r <= 80 ? 10 : 20) },
-  { id: 'gust', help: "Le punte di vento vicino al suolo, più forti del vento medio. Pillola sotto il giorno: raffica massima.", label: 'Raffiche', unit: 'km/h', min: 0, minSpan: 40, bands: true, step: (r) => (r <= 80 ? 10 : 20) },
+  { id: 'snowTotal', help: "Neve nuova alla quota scelta: una barra ogni 3 ore, il totale sotto ogni giorno. Barra piena: mediana dei modelli (o il modello scelto). Barra chiara dietro: il modello più nevoso.", label: 'Neve', unit: 'cm', min: 0, minSpan: 10, step: (r) => (r <= 40 ? 5 : r <= 80 ? 10 : 20), tick: (v) => `${v}cm` },
+  { id: 'wind', help: "Vento alla quota scelta (valle, metà o cima). Fascia: intervallo tra i modelli. Linea: mediana. Frecce: direzione in cui va il vento. Pillola sotto il giorno: vento medio e direzione.", label: 'Vento', unit: 'km/h', min: 0, minSpan: 40, bands: true, arrows: true, step: (r) => (r <= 80 ? 10 : 20) },
+  { id: 'gust', help: "Punte di vento vicino al suolo, più forti del vento medio. Pillola sotto il giorno: raffica massima.", label: 'Raffiche', unit: 'km/h', min: 0, minSpan: 40, bands: true, step: (r) => (r <= 80 ? 10 : 20) },
   { id: 'temp', help: "Temperatura dell'aria alla quota scelta. Pillola sotto il giorno: minima / massima.", label: 'Temperatura', unit: '°C', ref: 0, step: (r) => (r <= 40 ? 5 : 10), tick: (v) => `${v}°` },
-  { id: 'cloud', help: "Quanta parte del cielo è coperta.", label: 'Nuvole', unit: '%', min: 0, max: 100, step: () => 25, tick: (v) => `${v}%` },
-  { id: 'snowLine', help: "La quota sopra cui cade neve e sotto cui piove.", label: 'Quota neve', unit: 'm', ref: 'elev', step: (r) => (r <= 3000 ? 500 : 1000), tick: (v) => (v >= 1000 ? `${(v / 1000).toFixed(1).replace('.0', '')}k` : `${v}`) },
+  { id: 'cloud', help: "Parte di cielo coperta.", label: 'Nuvole', unit: '%', min: 0, max: 100, step: () => 25, tick: (v) => `${v}%` },
+  { id: 'snowLine', help: "Sopra questa quota cade neve, sotto piove.", label: 'Quota neve', unit: 'm', ref: 'elev', step: (r) => (r <= 3000 ? 500 : 1000), tick: (v) => (v >= 1000 ? `${(v / 1000).toFixed(1).replace('.0', '')}k` : `${v}`) },
 ];
 const WIND_BANDS = [
   { from: 0, to: 20, label: 'debole', cls: 'b-light' },
@@ -967,7 +967,7 @@ async function ensureDetail(place, band, force = false) {
     if (state.detail.key === key) state.detail = { key, loading: false, data, error: null };
   } catch (err) {
     console.error(err);
-    if (state.detail.key === key) state.detail = { key, loading: false, data: null, error: 'Non riesco a scaricare i grafici.' };
+    if (state.detail.key === key) state.detail = { key, loading: false, data: null, error: 'Grafici non scaricati.' };
   }
   if (route().tab === 'posto') render();
 }
@@ -995,7 +995,7 @@ const fmtN = (v) => (v == null ? '–' : String(Math.round(v)));
 // Riquadro "Adesso in quota": vento, raffica, temperatura e neve misurati dalle stazioni vicine.
 function stationsBlock(place) {
   const st = state.stations;
-  if (!st || st.loading) return '<p class="loading">Cerco le stazioni vicine…</p>';
+  if (!st || st.loading) return '<p class="loading">Ricerca stazioni vicine…</p>';
   if (!st.data) return `<section class="stations st-plain"><h2 class="st-title">Adesso in quota</h2><p class="muted">${esc(st.error || 'Nessun dato.')}</p></section>`;
   const list = nearStations(place, st.data.stations);
   if (!list.length) return '';
@@ -1131,7 +1131,7 @@ function dayPill(id, series, hl) {
 
 function chartBlock(place, band) {
   const d = state.detail;
-  if (!d || d.loading) return '<p class="loading">Scarico i grafici a 10 giorni…</p>';
+  if (!d || d.loading) return '<p class="loading">Caricamento grafici a 10 giorni…</p>';
   if (d.error) return `<section class="charts"><div class="notice"><p>${esc(d.error)}</p><button type="button" class="btn" data-retry-detail>Riprova</button></div></section>`;
   const series = d.data.series;
   setChartWidth(chartPx());
@@ -1294,10 +1294,10 @@ async function copyCode(btn) {
       return;
     }
     await navigator.clipboard.writeText(link);
-    out.textContent = 'Codice copiato. Ora incollalo sull\'altro dispositivo (per esempio mandandotelo con Note, AirDrop o un messaggio).';
+    out.textContent = 'Codice copiato. Incollalo sull\'altro dispositivo: puoi mandartelo con Note, AirDrop o un messaggio.';
   } catch (err) {
     if (err?.name === 'AbortError') return;
-    out.innerHTML = 'Non riesco a copiare da solo: seleziona e copia questo testo.<textarea rows="4" readonly></textarea>';
+    out.innerHTML = 'Copia automatica non riuscita: seleziona e copia questo testo.<textarea rows="4" readonly></textarea>';
     const ta = out.querySelector('textarea');
     ta.value = link;
     ta.select();
@@ -1476,12 +1476,12 @@ app.addEventListener('click', (e) => {
   if (e.target.closest('[data-home-clear]')) return setHome(null);
   if (e.target.closest('[data-home-geo]')) {
     if (!navigator.geolocation) return;
-    state.homeSearch = { message: 'Cerco la tua posizione…' };
+    state.homeSearch = { message: 'Ricerca della posizione…' };
     render();
     navigator.geolocation.getCurrentPosition(
       (pos) => setHome({ name: 'La mia posizione', lat: +pos.coords.latitude.toFixed(3), lon: +pos.coords.longitude.toFixed(3) }),
       () => {
-        state.homeSearch = { message: 'Posizione non disponibile: cerca il tuo paese.' };
+        state.homeSearch = { message: 'Posizione non disponibile. Cerca il tuo paese.' };
         render();
       },
       { timeout: 8000 },

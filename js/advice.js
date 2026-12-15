@@ -226,13 +226,13 @@ export function stormSummary(entries) {
   let headline;
   if (top.total < ADVICE.stormMin) {
     headline = 'Nessuna nevicata importante nei prossimi giorni';
-    lines.push('Il tempo è stabile: la neve fresca è poca o assente, conta soprattutto quella che c\'è già.');
+    lines.push('Tempo stabile, poca o nessuna neve fresca: conta quella che c\'è già.');
   } else {
     const from = near[0];
     const to = near[near.length - 1];
     const best = near.reduce((b, i) => (perDay[i] > perDay[b] ? i : b), near[0]);
     headline = from === to ? `Neve ${dayLabel(dates[from], from)}` : `Neve da ${dayLabel(dates[from], from)} a ${dayLabel(dates[to], to)}`;
-    lines.push(`Il giorno più nevoso è ${dayLabel(dates[best], best)} (circa ${cm(perDay[best])} cm in mediana tra i posti). Nel posto più colpito, ${top.name}, circa ${cm(top.total)} cm in 3 giorni.`);
+    lines.push(`Giorno più nevoso: ${dayLabel(dates[best], best)}, circa ${cm(perDay[best])} cm (mediana tra i posti). Il più colpito è ${top.name}, circa ${cm(top.total)} cm in 3 giorni.`);
     // Come cade: temperatura e vento del posto più colpito, nel giorno più nevoso.
     const day = top.e.summary.days[best];
     const bits = [];
@@ -244,7 +244,7 @@ export function stormSummary(entries) {
     // I modelli sono d'accordo?
     const d = top.e.summary.days[best];
     if (d?.snow && d.snow.max > ADVICE.uncertain * Math.max(d.snow.median, 2) + 5) {
-      lines.push(`Attenzione: i modelli non sono d'accordo, da ${cm(d.snow.min)} a ${cm(d.snow.max)} cm. Da ricontrollare domani.`);
+      lines.push(`Modelli in disaccordo: da ${cm(d.snow.min)} a ${cm(d.snow.max)} cm. Ricontrolla domani.`);
     }
   }
   // Dopo i 3 giorni: segnale lontano, sempre detto come incerto.

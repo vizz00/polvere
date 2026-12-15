@@ -47,7 +47,7 @@ function ensureLoaded(place, elev, season, rerender) {
     .then((wx) => (entry.wx = wx))
     .catch((err) => {
       console.error(err);
-      entry.wxError = "Non riesco a scaricare l'archivio meteo.";
+      entry.wxError = "Archivio meteo non scaricato.";
       entry.failed = true;
       entry.failedAt = Date.now();
     })
@@ -81,7 +81,7 @@ function ensureLoaded(place, elev, season, rerender) {
         return;
       }
       console.error(err);
-      entry.avError = 'Non riesco a scaricare i bollettini.';
+      entry.avError = 'Bollettini non scaricati.';
       entry.failed = true;
       entry.failedAt = Date.now();
     })
@@ -216,7 +216,7 @@ function factsList(wf, af, elev, season, avState) {
   );
 
   if (avState === 'loading') li.push('<li class="muted">Bollettini valanghe: sto scaricando l’archivio…</li>');
-  else if (avState === 'nozone') li.push('<li class="muted">Bollettini valanghe: non trovo la micro-zona EAWS di questo posto.</li>');
+  else if (avState === 'nozone') li.push('<li class="muted">Bollettini valanghe: micro-zona EAWS non trovata per questo posto.</li>');
   else if (avState === 'error')
     li.push('<li class="muted">Bollettini valanghe: archivio non raggiungibile. <button type="button" class="btn small" data-season-retry>Riprova</button></li>');
   else if (af) {
@@ -316,7 +316,7 @@ export function renderSeason(app, params, { places, prefs, rerender }) {
   if (load.wxError && !wxDays.length) {
     body = `<div class="notice error"><p>${esc(load.wxError)}</p><button type="button" class="btn" data-season-retry>Riprova</button></div>`;
   } else if (!load.wx) {
-    body = '<p class="loading">Scarico l’archivio meteo della stagione…</p>';
+    body = '<p class="loading">Caricamento archivio della stagione…</p>';
   } else if (!wxDays.length) {
     body = '<p class="muted">Nessun dato per questa stagione.</p>';
   } else {
@@ -349,7 +349,7 @@ export function renderSeason(app, params, { places, prefs, rerender }) {
   const region = REGIONS[place.region];
   app.innerHTML = `
     <h1 class="page-title">Stagione</h1>
-    <p class="place-sub">Cosa è successo dal 1° novembre, giorno per giorno. Solo fatti, nessun giudizio.</p>
+    <p class="place-sub">Cosa è successo dal 1° novembre, giorno per giorno.</p>
     <nav class="chips" aria-label="Posto">${placeChips}</nav>
     <div class="toolbar">${seasonSwitch}${bandSwitch}</div>
     <p class="status">${esc(place.name)} · ${elev} m${region ? ` · ${esc(region.name)}` : ''}${load.av?.zone ? ` · micro-zona ${esc(place.avalancheZoneName || load.av.zone)}` : ''} · dal ${short(season.from)} al ${short(season.to)}${
@@ -358,7 +358,7 @@ export function renderSeason(app, params, { places, prefs, rerender }) {
     ${body}
     <section class="explain">
       <h2>Da dove vengono i dati</h2>
-      <p><b>Neve fresca</b>: stimata alla quota dalle previsioni a breve termine archiviate da Open-Meteo (pioggia, temperatura e zero termico ora per ora), con lo stesso calcolo della Panoramica. <b>Neve al suolo</b>: quella del modello meteo, non misurata da una stazione. Sono stime: le stazioni nivometriche possono dare valori diversi.</p>
+      <p><b>Neve fresca</b>: stimata alla quota dalle previsioni a breve termine archiviate da Open-Meteo (pioggia, temperatura e zero termico ora per ora), con lo stesso calcolo dell'elenco Località. <b>Neve al suolo</b>: quella del modello, non misurata da una stazione. Sono stime e le stazioni nivometriche possono dare valori diversi.</p>
       <p><b>Periodo secco</b>: almeno ${RULES.dryMinDays} giorni di fila con meno di ${RULES.snowDay} cm di neve fresca. <b>Periodo caldo</b>: almeno ${RULES.warmMinDays} giorni di fila con zero termico massimo sopra la quota scelta. <b>Pioggia</b>: almeno ${RULES.rainMm} mm caduti come pioggia alla quota.</p>
       <p><b>Valanghe</b>: grado e problemi valanghivi ufficiali della micro-zona del posto, dall'archivio <a href="https://www.avalanches.org/" target="_blank" rel="noopener">EAWS</a> (AINEVA, SLF; licenza CC BY 4.0). Il grado mostrato nel grafico è il massimo del giorno; i problemi sono quelli scritti nel bollettino, sopra o sotto la quota limite.</p>
     </section>`;

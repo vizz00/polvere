@@ -182,9 +182,9 @@ export function avalPlaceBlock(place, aval, { archive = false, heading = null } 
   const official = entry?.today?.providerUrl || entry?.tomorrow?.providerUrl || region.avalancheUrl;
   const source = entry?.today?.provider || entry?.tomorrow?.provider || region.avalancheSource;
   let body;
-  if (!aval) body = '<p class="loading">Scarico il bollettino…</p>';
+  if (!aval) body = '<p class="loading">Caricamento bollettino…</p>';
   else if (entry?.error) body = `<p class="muted">${esc(entry.error)}</p>`;
-  else if (!entry?.zone) body = '<p class="muted">Non trovo la micro-zona EAWS di questo posto.</p>';
+  else if (!entry?.zone) body = '<p class="muted">Micro-zona EAWS non trovata per questo posto.</p>';
   else {
     const prefix = !archive && aval.today === romeDate() ? 'Oggi, ' : '';
     // Oggi e domani vengono quasi sempre dallo stesso bollettino: pubblicazione e validità una volta sola.
@@ -192,7 +192,7 @@ export function avalPlaceBlock(place, aval, { archive = false, heading = null } 
     const today = entry.today
       ? dayBlock(`${prefix}${esc(longDay(aval.today))}`, entry.today, place, aval.today, { meta: !once, archive })
       : `<div class="aval-day"><p class="aval-title">${prefix}${esc(longDay(aval.today))}</p>
-         <p class="muted">Nessun bollettino pubblicato per questa zona${archive ? ' in quel giorno' : ' oggi (fuori stagione o non ancora uscito)'}.</p></div>`;
+         <p class="muted">Nessun bollettino per questa zona${archive ? ' in quel giorno' : ' oggi (fuori stagione o non ancora uscito)'}.</p></div>`;
     const tomorrow = entry.tomorrow
       ? dayBlock(`Domani, ${esc(longDay(aval.tomorrow))}`, entry.tomorrow, place, aval.tomorrow, { meta: !once, archive })
       : '';
@@ -259,7 +259,7 @@ function mapsSection(places, aval, archive) {
     <p class="aval-title">${prefix}${esc(longDay(aval.today))}</p>
     <div class="aval-map-grid">${today}</div>
     ${tomorrow ? `<details class="aval-tomorrow"><summary>Cartina di domani, ${esc(longDay(aval.tomorrow))}</summary><div class="aval-map-grid">${tomorrow}</div></details>` : ''}
-    <p class="aval-meta">Tocca la cartina per ingrandirla. Immagini ufficiali di <a href="https://bollettini.aineva.it/bulletin/latest" target="_blank" rel="noopener">AINEVA</a>, le stesse del sito dei bollettini.</p>
+    <p class="aval-meta">Tocca la cartina per ingrandirla. Immagini ufficiali <a href="https://bollettini.aineva.it/bulletin/latest" target="_blank" rel="noopener">AINEVA</a>, le stesse del sito dei bollettini.</p>
   </section>`;
 }
 
@@ -284,9 +284,9 @@ export function avalPage({ places, aval, archiveDay, today, overview }) {
     <section class="explain">
       <h3>Come leggere</h3>
       ${legend()}
-      <p>Il numero è il grado della scala europea a 5 livelli scritto nel bollettino ufficiale. Quando il bollettino indica una quota limite,
-      ci sono due gradi: uno sopra e uno sotto quella quota. I simboli +, = o − accanto al numero sono il sottolivello pubblicato dall'SLF.</p>
-      <p>La micro-zona è quella che contiene il paese del posto, secondo i confini ufficiali EAWS. Per la zona esatta della gita, e per tutto il testo dei previsori, apri il bollettino.</p>
+      <p>Il numero è il grado della scala europea a 5 livelli, come scritto nel bollettino ufficiale. Con una quota limite
+      i gradi sono due: sopra e sotto quella quota. I simboli +, = o − accanto al numero sono il sottolivello pubblicato dall'SLF.</p>
+      <p>La micro-zona è quella che contiene il paese del posto, secondo i confini ufficiali EAWS. Per la zona esatta della gita e il testo completo dei previsori apri il bollettino.</p>
       <p>Per approfondire (AINEVA): ${[
         ['Scala del pericolo', 'danger-scale'],
         ['Problemi valanghivi', 'avalanche-problems'],
