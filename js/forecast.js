@@ -3,6 +3,7 @@
 // valle e cima si scaricano solo quando si apre il posto (loadDetail), così i dati sono un terzo.
 import { MODELS, HOURLY_VARS, summarizePoint, totalRange, pointNow, chartSeries } from './snow.js';
 import { dailySlr, slrVars, SLR_LEVELS } from './slr.js';
+import { cloudGrid, cloudVars, CLOUD_LEVELS } from './clouds.js';
 
 const API = 'https://api.open-meteo.com/v1/forecast';
 // Si salva il riassunto per giorno (non la risposta grezza, 3 volte più grande):
@@ -454,4 +455,50 @@ export async function loadSlr(place, band, { force = false } = {}) {
   }
   // Senza rete: l'ultima copia dello stesso posto, se c'è (altrimenti la stima semplice).
   return c?.key === key ? c.data : {};
+}
+
+// ---------- strati di nuvole (quota delle nuvole sopra il posto) ----------
+
+const CLOUD_KEY = 'mm.clouds.v1';
+
+function cloudUrl(point, levels) {
+  const q = new URLSearchParams({
+    latitude: String(point.lat),
+    longitude: String(point.lon),
+    elevation: String(point.elev),
+    hourly: cloudVars(levels).join(','),
+    models: SLR_MODELS.join(','),
+    forecast_days: String(DETAIL_DAYS),
+    timezone: 'Europe/Rome',
+  });
+  return `${API}?${q}`;
+}
+
+/** { times, layers } a passi di 3 ore per il posto alla quota scelta (cache di un'ora); {times:[],layers:[]} se non c'è. */
+export async function loadClouds(place, band, { force = false } = {}) {
+  const point = { lat: place.lat, lon: place.lon, elev: place.elevations[band] };
+  const key = cloudUrl(point, CLOUD_LEVELS);
+  let c = null;
+  try {
+    c = JSON.parse(localStorage.getItem(CLOUD_KEY) || 'null');
+    if (!force && c?.key === key && Date.now() - c.fetchedAt < MAX_AGE_MS) return c.data;
+  } catch {
+    /* ignorato */
+  }
+  // Se va in errore con tutti i livelli si riprova con meno.
+  for (const levels of [CLOUD_LEVELS, [850, 700, 600, 500]]) {
+    try {
+      const raw = await fetchJson(cloudUrl(point, levels));
+      const data = cloudGrid((Array.isArray(raw) ? raw[0] : raw)?.hourly, SLR_MODELS, levels);
+      try {
+        localStorage.setItem(CLOUD_KEY, JSON.stringify({ key, fetchedAt: Date.now(), data }));
+      } catch {
+        /* spazio pieno */
+      }
+      return data;
+    } catch (err) {
+      if (!err.server) break;
+    }
+  }
+  return c?.key === key ? c.data : { times: [], layers: [] };
 }
