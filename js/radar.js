@@ -37,6 +37,12 @@ const LAYERS = [
     text: 'Punte di vento vicino al suolo, più forti del vento medio. Decidono se gli impianti chiudono e come si sta in vetta.',
   },
   {
+    id: 'last24',
+    label: 'Ultime 24 h',
+    custom: true,
+    text: 'Quanto è nevicato (cm) o piovuto (mm) nelle ultime 24 ore. Colori azzurro-viola: neve, più scuro più ne è caduta. Colori blu-giallo: pioggia. Tocca la mappa per il valore. Sono i dati dei modelli meteo riferiti alle ore passate, non una misura radar: per il radar reale vedi "Adesso".',
+  },
+  {
     id: 'radar',
     label: 'Adesso',
     overlay: 'radar',
@@ -45,6 +51,8 @@ const LAYERS = [
     text: 'Precipitazioni di adesso e delle ultime 2 ore, misurate dai radar. Non è una previsione. Nelle valli le montagne possono nascondere quelle basse.',
   },
 ];
+
+import { mountLast24, unmountLast24 } from './last24.js';
 
 let s = null; // stato della schermata montata
 
@@ -115,6 +123,7 @@ export function mountRadar(container, { places }) {
   s = {
     root,
     center: centerFor(places),
+    places,
     layer: LAYERS.some((l) => l.id === saved) ? saved : 'snow',
   };
   root.querySelectorAll('[data-forecast-layer]').forEach((b) =>
@@ -130,6 +139,7 @@ export function mountRadar(container, { places }) {
 }
 
 export function unmountRadar() {
+  unmountLast24();
   s = null;
 }
 
@@ -148,6 +158,12 @@ function showWindy() {
     b.setAttribute('aria-pressed', String(b.dataset.forecastLayer === layer.id))
   );
   s.root.querySelector('[data-forecast-info]').textContent = layer.text;
-  s.root.querySelector('[data-forecast-stage]').innerHTML =
+  const stage = s.root.querySelector('[data-forecast-stage]');
+  unmountLast24();
+  if (layer.custom) {
+    mountLast24(stage, { places: s.places, center: s.center });
+    return;
+  }
+  stage.innerHTML =
     `<iframe title="Mappa Windy: ${esc(layer.label)}" src="${esc(windyUrl(layer, s.center))}" allowfullscreen></iframe>`;
 }

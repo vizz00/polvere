@@ -873,3 +873,10 @@ h1, h2, h3, .page-title, .summary-main, .total-num, .place-head .ss-cell b, .dl 
 /* Età del dato: discreta; in ambra solo se vecchio */
 .age-old { color: var(--warn, #e0a23b); }
 .st-old .age-old { opacity: 1; }
+
+/* Radar: strato "Ultime 24 h" (mappa nostra) */
+.last24-map { position: absolute; inset: 0; }
+.last24-msg { position: absolute; left: 12px; right: 12px; bottom: 12px; z-index: 500; margin: 0; padding: 8px 12px; border-radius: 8px; background: rgba(10,21,48,.9); color: var(--text); }
+.last24-msg[hidden] { display: none; }
+.last24-lbl.leaflet-tooltip { background: rgba(10,21,48,.8); color: #fff; border: 0; box-shadow: none; font-weight: 600; }
+.last24-lbl.leaflet-tooltip::before { display: none; }
