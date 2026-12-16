@@ -1,4 +1,4 @@
-import { cloudCells } from './clouds.js';
+import { cloudNear } from './clouds.js';
 
 // Grafici SVG del dettaglio posto: una linea spessa con la mediana dei modelli
 // e linee sottili per ogni modello. Nessuna libreria esterna.
@@ -306,57 +306,68 @@ export function snowBars(series, opts = {}) {
 }
 
 /**
- * Strati di nuvole: una colonna ogni 3 ore, quota in verticale. Più la cella è bianca, più l'aria è satura
- * (stima dai livelli di pressione dei modelli). Riga tratteggiata = quota del posto.
- * `grid` = { times, layers } di cloudGrid.
+ * Quota delle nuvole: per ogni passo di 3 ore la fascia di nuvola più vicina al posto, come area
+ * tra la base (linea bassa) e la cima (linea alta). Vuoto = cielo libero. Riga bianca = quota del posto.
+ * `grid` = { times, layers } di cloudGrid; stima dall'umidità ai livelli di pressione.
  */
-export function cloudLayers(times, grid, { elev }) {
-  const H = 244;
+export function cloudLayers(times, grid, { elev, compact = false }) {
+  const H = compact ? 130 : 244;
   const n = times.length;
   const { Wd, plotW } = geometry(times);
   const byTime = new Map(grid.times.map((t, i) => [t, grid.layers[i]]));
-  const lo = Math.max(0, Math.floor((elev - 1500) / 500) * 500);
-  const hi = lo + 4000;
-  const st = 500;
-  const bottom = H - 90;
-  const top = PAD.t;
+  if (!grid.times.length) return '<p class="muted">Dato non disponibile.</p>';
+  const segs = times.map((t) => {
+    const layers = byTime.get(t);
+    return layers?.length ? cloudNear(layers, elev) ?? 'free' : undefined;
+  });
+  const base = segs.map((m) => (m && m !== 'free' ? m.base : null));
+  const topv = segs.map((m) => (m && m !== 'free' ? m.top : null));
+  const vals = [...base, ...topv, elev].filter((v) => v != null);
+  const st = Math.max(...vals) - Math.min(...vals) > 2500 ? 1000 : 500;
+  const lo = Math.max(0, Math.floor((Math.min(...vals) - 200) / st) * st);
+  const hi = Math.ceil((Math.max(...vals) + 200) / st) * st;
+  const bottom = compact ? H - 8 : H - 90;
+  const top = compact ? 6 : PAD.t;
   const x = (i) => PAD.l + (i / Math.max(1, n - 1)) * plotW;
-  const y = (v) => top + (1 - (v - lo) / (hi - lo)) * (bottom - top);
-  const slotW = plotW / Math.max(1, n - 1);
+  const air = 12;
+  const y = (v) => top + air + (1 - (v - lo) / (hi - lo)) * (bottom - top - air);
   let svg = '';
   let yax = '';
-  for (let v = lo; v <= hi; v += st) {
+  for (let v = lo; v <= hi + 1e-9; v += st) {
     svg += `<line class="grid" x1="${PAD.l}" x2="${Wd - PAD.r}" y1="${y(v)}" y2="${y(v)}"/>`;
-    if ((v / st) % 2 === 0) yax += `<text class="ax-y" x="${PAD.l - 4}" y="${y(v) + 3}" text-anchor="end">${v >= 1000 ? `${(v / 1000).toFixed(1).replace('.0', '')}k` : v}</text>`;
+    if (compact) svg += `<text class="ax-y" x="${PAD.l + 3}" y="${y(v) - 2}">${v >= 1000 ? `${(v / 1000).toFixed(1).replace('.0', '')}k` : v}</text>`;
+    else yax += `<text class="ax-y" x="${PAD.l - 4}" y="${y(v) + 3}" text-anchor="end">${v >= 1000 ? `${(v / 1000).toFixed(1).replace('.0', '')}k` : v}</text>`;
   }
-  const dayKeys = [...new Set(times.map((t) => t.slice(0, 10)))];
-  dayKeys.forEach((d, k) => {
-    if (k === 0) return;
-    const xx = x(times.findIndex((t) => t.startsWith(d)));
-    svg += `<line class="day-sep" x1="${xx}" x2="${xx}" y1="${top}" y2="${bottom}"/><line class="day-sep" x1="${xx}" x2="${xx}" y1="${bottom + 20}" y2="${bottom + 44}"/>`;
-  });
-  svg += dayAxis(times, x, top, bottom + 16, true, bottom);
-  svg += `<clipPath id="clip-cloudLayer"><rect x="0" y="${top}" width="${Wd}" height="${bottom - top}"/></clipPath><g clip-path="url(#clip-cloudLayer)">`;
-  let any = false;
+  if (!compact) svg += dayAxis(times, x, top, bottom + 16, true, bottom);
   times.forEach((t, i) => {
-    const layers = byTime.get(t);
-    if (!layers?.length) return;
-    for (const c of cloudCells(layers)) {
-      if (c.f < 0.05 || c.to < lo || c.from > hi) continue;
-      any = true;
-      const y1 = y(Math.min(hi, c.to));
-      const y2 = y(Math.max(lo, c.from));
-      svg += `<rect class="cl-cell" style="fill-opacity:${(c.f * 0.85).toFixed(2)}" x="${(x(i) - slotW / 2).toFixed(1)}" y="${y1.toFixed(1)}" width="${(slotW + 0.6).toFixed(1)}" height="${(y2 - y1 + 0.6).toFixed(1)}"/>`;
+    if (i > 0 && t.slice(0, 10) !== times[i - 1].slice(0, 10)) {
+      svg += `<line class="day-sep" x1="${x(i)}" x2="${x(i)}" y1="${top}" y2="${bottom}"/>${compact ? '' : `<line class="day-sep" x1="${x(i)}" x2="${x(i)}" y1="${bottom + 20}" y2="${bottom + 44}"/>`}`;
     }
   });
-  svg += '</g>';
-  if (!any && !grid.times.length) return '<p class="muted">Dato non disponibile.</p>';
-  svg += `<line class="ref" stroke-dasharray="5 4" x1="${PAD.l}" x2="${Wd - PAD.r}" y1="${y(elev)}" y2="${y(elev)}"/>`;
+  svg += `<line class="ref" x1="${PAD.l}" x2="${Wd - PAD.r}" y1="${y(elev)}" y2="${y(elev)}"/>`;
+  // Area e linee per ogni tratto continuo di nuvola.
+  let run = [];
+  const flush = () => {
+    if (run.length > 1) {
+      svg += `<path class="band-models" d="${run.map((i, k) => `${k ? 'L' : 'M'}${x(i).toFixed(1)},${y(topv[i]).toFixed(1)}`).join('')}${[...run].reverse().map((i) => `L${x(i).toFixed(1)},${y(base[i]).toFixed(1)}`).join('')}Z"/>`;
+    } else if (run.length === 1) {
+      const i = run[0];
+      svg += `<rect class="band-models" x="${x(i) - 3}" y="${y(topv[i])}" width="6" height="${Math.max(1, y(base[i]) - y(topv[i]))}"/>`;
+    }
+    run = [];
+  };
+  base.forEach((v, i) => (v == null ? flush() : run.push(i)));
+  flush();
+  svg += `<path class="ln-median" d="${path(topv, x, y)}"/><path class="ln-median" d="${path(base, x, y)}"/>`;
+  if (compact) {
+    svg += `<text class="ref-l" x="${PAD.l + 36}" y="${y(elev) - 3}">quota ${elev} m</text>`;
+    return `<svg class="chart strip" viewBox="0 0 ${Wd} ${H}" role="img" aria-label="Quota delle nuvole">${svg}</svg>`;
+  }
   return {
     width: Wd,
     height: H,
     refLabel: `<span class="ref-tag" style="top:${(((y(elev) - 4) / H) * 100).toFixed(2)}%">quota ${elev} m</span>`,
-    plot: `<svg class="chart" viewBox="0 0 ${Wd} ${H}" role="img" aria-label="Strati di nuvole in quota">${svg}</svg>`,
+    plot: `<svg class="chart" viewBox="0 0 ${Wd} ${H}" role="img" aria-label="Quota delle nuvole">${svg}</svg>`,
     axis: `<svg class="chart chart-yax" viewBox="0 0 ${PAD.l} ${H}" aria-hidden="true">${yax}</svg>`,
   };
 }
