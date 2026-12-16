@@ -940,7 +940,7 @@ const CHARTS = [
   { id: 'wind', help: "Vento alla quota scelta (valle, metà o cima). Fascia: intervallo tra i modelli. Linea: mediana. Frecce: direzione in cui va il vento. Pillola sotto il giorno: vento medio e direzione.", label: 'Vento', unit: 'km/h', min: 0, minSpan: 40, bands: true, arrows: true, step: (r) => (r <= 80 ? 10 : 20) },
   { id: 'gust', help: "Punte di vento vicino al suolo, più forti del vento medio. Pillola sotto il giorno: raffica massima.", label: 'Raffiche', unit: 'km/h', min: 0, minSpan: 40, bands: true, step: (r) => (r <= 80 ? 10 : 20) },
   { id: 'temp', help: "Temperatura dell'aria alla quota scelta. Pillola sotto il giorno: minima / massima.", label: 'Temperatura', unit: '°C', ref: 0, step: (r) => (r <= 40 ? 5 : 10), tick: (v) => `${v}°` },
-  { id: 'cloud', help: "Sopra: parte di cielo coperta. Sotto: a che quota stanno le nuvole. L'area azzurra è la fascia di nuvole più vicina al posto (alto = cima, basso = base), vuota se il cielo è libero; la riga bianca è la quota del posto, quindi con l'area sotto la riga sei sopra le nuvole. La quota è una stima dall'umidità ai livelli in quota dei modelli (uno ogni 500-1000 m): indicativa.", label: 'Nuvole', unit: '%', min: 0, max: 100, step: () => 25, tick: (v) => `${v}%` },
+  { id: 'cloud', help: "A che quota stanno le nuvole. L'area è la fascia di nuvole più vicina al posto (linea alta = cima, linea bassa = base); più è scura, più cielo coprono. Dove manca il cielo è libero. Riga bianca: quota del posto, quindi con l'area sotto la riga sei sopra le nuvole. La quota è una stima dall'umidità ai livelli in quota dei modelli (uno ogni 500-1000 m): indicativa. Se non è disponibile si vede solo la copertura in %.", label: 'Nuvole', unit: '%', min: 0, max: 100, step: () => 25, tick: (v) => `${v}%` },
   { id: 'snowLine', help: "Sopra questa quota cade neve, sotto piove.", label: 'Quota neve', unit: 'm', ref: 'elev', step: (r) => (r <= 3000 ? 500 : 1000), tick: (v) => (v >= 1000 ? `${(v / 1000).toFixed(1).replace('.0', '')}k` : `${v}`) },
 ];
 const WIND_BANDS = [
@@ -1157,7 +1157,8 @@ function chartBlock(place, band) {
   const elev = d.data.elev;
   const ref = cur.ref === 'elev' ? { value: elev, label: `quota ${elev} m` } : cur.ref === 0 ? { value: 0, label: '0 °C' } : null;
   const clouds = state.clouds?.key === `${place.id}|${band}|${place.elevations[band]}` ? state.clouds.data : null;
-  const chart = cur.id === 'snowTotal' ? snowBars(series, { highlight: hl, color: snowColor }) : lineChart(series, {
+  const useAlt = cur.id === 'cloud' && clouds?.times.length;
+  const chart = useAlt ? cloudLayers(series.times, clouds, { elev, cover: hl ? series.byModel[hl].cloud : series.median.cloud }) : cur.id === 'snowTotal' ? snowBars(series, { highlight: hl, color: snowColor }) : lineChart(series, {
     pill: dayPill(cur.id, series, hl),
     key: cur.id,
     label: cur.label,
@@ -1185,10 +1186,10 @@ function chartBlock(place, band) {
   return `<section class="charts">
     <div class="chips scroll" role="tablist" aria-label="Grafico" data-keep-scroll="chart-tabs">${tabs}</div>
     ${state.info.chart ? `<p class="chart-help">${esc(cur.help)}</p>` : ''}
-    <div class="chart-bar">${infoBtn('chart')}${pick}<span class="chart-legend"${cur.id === 'snowTotal' ? ' hidden' : ''}><span class="lg-med${hl ? ' lg-hl' : ''}"></span>${
+    <div class="chart-bar">${infoBtn('chart')}${pick}<span class="chart-legend"${cur.id === 'snowTotal' || useAlt ? ' hidden' : ''}><span class="lg-med${hl ? ' lg-hl' : ''}"></span>${
       hl ? esc(MODELS.find((m) => m.id === hl).label) : 'mediana'
     } · <span class="lg-model"></span> singoli modelli</span></div>
-    ${scrollCharts(chart, cur.id === 'snowTotal' ? '' : (cur.id === 'cloud' && clouds?.times.length ? cloudLayers(series.times, clouds, { elev, compact: true }) : '') + precipStrip(series, { highlight: hl }))}
+    ${scrollCharts(chart, cur.id === 'snowTotal' ? '' : precipStrip(series, { highlight: hl }))}
     <p class="chart-foot">${
       cur.id === 'snowTotal'
         ? `<span class="lg-snow"></span> neve ogni 3 ore <span class="lg-hi"></span> modello più nevoso${lastVal != null ? ` · <b>${roundCm(lastVal)} cm</b> in 10 giorni (${hl ? 'modello scelto' : 'mediana'})` : ''}`

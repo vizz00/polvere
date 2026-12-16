@@ -310,7 +310,7 @@ export function snowBars(series, opts = {}) {
  * tra la base (linea bassa) e la cima (linea alta). Vuoto = cielo libero. Riga bianca = quota del posto.
  * `grid` = { times, layers } di cloudGrid; stima dall'umidità ai livelli di pressione.
  */
-export function cloudLayers(times, grid, { elev, compact = false }) {
+export function cloudLayers(times, grid, { elev, compact = false, cover = [] }) {
   const H = compact ? 130 : 244;
   const n = times.length;
   const { Wd, plotW } = geometry(times);
@@ -345,19 +345,12 @@ export function cloudLayers(times, grid, { elev, compact = false }) {
     }
   });
   svg += `<line class="ref" x1="${PAD.l}" x2="${Wd - PAD.r}" y1="${y(elev)}" y2="${y(elev)}"/>`;
-  // Area e linee per ogni tratto continuo di nuvola.
-  let run = [];
-  const flush = () => {
-    if (run.length > 1) {
-      svg += `<path class="band-models" d="${run.map((i, k) => `${k ? 'L' : 'M'}${x(i).toFixed(1)},${y(topv[i]).toFixed(1)}`).join('')}${[...run].reverse().map((i) => `L${x(i).toFixed(1)},${y(base[i]).toFixed(1)}`).join('')}Z"/>`;
-    } else if (run.length === 1) {
-      const i = run[0];
-      svg += `<rect class="band-models" x="${x(i) - 3}" y="${y(topv[i])}" width="6" height="${Math.max(1, y(base[i]) - y(topv[i]))}"/>`;
-    }
-    run = [];
-  };
-  base.forEach((v, i) => (v == null ? flush() : run.push(i)));
-  flush();
+  // Area tra base e cima: più scura dove le nuvole coprono più cielo (copertura dei modelli).
+  const op = (i) => 0.12 + 0.6 * ((cover[i] ?? 60) / 100);
+  for (let i = 0; i < n - 1; i++) {
+    if (base[i] == null || base[i + 1] == null) continue;
+    svg += `<path class="cl-area" style="fill-opacity:${((op(i) + op(i + 1)) / 2).toFixed(2)}" d="M${x(i).toFixed(1)},${y(topv[i]).toFixed(1)}L${x(i + 1).toFixed(1)},${y(topv[i + 1]).toFixed(1)}L${x(i + 1).toFixed(1)},${y(base[i + 1]).toFixed(1)}L${x(i).toFixed(1)},${y(base[i]).toFixed(1)}Z"/>`;
+  }
   svg += `<path class="ln-median" d="${path(topv, x, y)}"/><path class="ln-median" d="${path(base, x, y)}"/>`;
   if (compact) {
     svg += `<text class="ref-l" x="${PAD.l + 36}" y="${y(elev) - 3}">quota ${elev} m</text>`;

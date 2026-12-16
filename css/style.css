@@ -874,3 +874,4 @@ h1, h2, h3, .page-title, .summary-main, .total-num, .place-head .ss-cell b, .dl 
 .age-old { color: var(--warn, #e0a23b); }
 .st-old .age-old { opacity: 1; }
 .chart .cl-cell { fill: #dfe8ff; }
+.chart .cl-area { fill: #6f8dff; }
