@@ -111,6 +111,7 @@ export async function mountLast24(stage, { places = [], center, onStatus = () =>
     const t = v.snow >= 0.5 ? `❄ ${v.snow} cm` : v.water >= 0.5 ? `💧 ${v.water} mm` : 'niente';
     L.popup({ closeButton: false }).setLatLng(e.latlng).setContent(`<b>${t}</b><br><small>ultime 24 h</small>`).openOn(map);
   });
-  msg.hidden = true;
+  if (cells.some((c) => cellColor(c))) msg.hidden = true;
+  else msg.textContent = 'Nelle ultime 24 h non è caduto niente di rilevante.';
   onStatus(new Date(now));
 }
