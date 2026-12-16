@@ -1,6 +1,6 @@
 // Pezzi di pagina per il pericolo valanghe (badge nella Panoramica, blocco nel dettaglio,
 // schermata Valanghe). Mostrano solo i valori ufficiali del bollettino.
-import { DANGER, SITUAZIONI_TIPO, SITUAZIONE_TIPO_URL, romeDate, isAineva, ainevaMapUrl, ainevaBulletinMapUrl } from './avalanche.js';
+import { DANGER, todayDone, SITUAZIONI_TIPO, SITUAZIONE_TIPO_URL, romeDate, isAineva, ainevaMapUrl, ainevaBulletinMapUrl } from './avalanche.js';
 import { roseSvg } from './rose.js';
 import { REGIONS } from './places.js';
 import { overviewSection } from './avalanche-overview.js';
@@ -59,18 +59,19 @@ export function avalBadge(place, aval) {
     const msg = entry?.error ? 'bollettino non disponibile' : 'micro-zona non trovata';
     return `<a class="badge-aval" href="${href}"><span class="aval-k">Valanghe</span><span class="muted">${msg}</span></a>`;
   }
-  const t = entry.today;
+  const done = aval.today === romeDate() && todayDone(entry);
+  const t = done ? null : entry.today;
   const d = entry.tomorrow;
   const isToday = aval.today === romeDate();
   const label = [
-    t ? `Pericolo valanghe ${isToday ? 'oggi' : shortDay(aval.today)}: ${rowsText(t)}` : 'Nessun bollettino valanghe per oggi',
-    d ? `domani: ${rowsText(d)}` : '',
+    t ? `Pericolo valanghe ${isToday ? 'oggi' : shortDay(aval.today)}: ${rowsText(t)}` : done ? '' : 'Nessun bollettino valanghe per oggi',
+    d ? `${done ? 'Pericolo valanghe domani' : 'domani'}: ${rowsText(d)}` : '',
   ]
     .filter(Boolean)
     .join('. ');
   return `<a class="badge-aval" href="${href}" aria-label="${esc(label)}" title="${esc(label)}">
-    <span class="aval-k">Valanghe ${isToday ? 'oggi' : esc(shortDay(aval.today))}</span>${t ? compactRows(t) : '<span class="muted">nessun bollettino</span>'}${
-      d ? `<span class="aval-k aval-sep">domani</span>${compactRows(d)}` : ''
+    ${done ? '' : `<span class="aval-k">Valanghe ${isToday ? 'oggi' : esc(shortDay(aval.today))}</span>${t ? compactRows(t) : '<span class="muted">nessun bollettino</span>'}`}${
+      d ? `<span class="aval-k${done ? '' : ' aval-sep'}">${done ? 'Valanghe domani' : 'domani'}</span>${compactRows(d)}` : ''
     }
   </a>`;
 }
@@ -188,8 +189,9 @@ export function avalPlaceBlock(place, aval, { archive = false, heading = null } 
   else {
     const prefix = !archive && aval.today === romeDate() ? 'Oggi, ' : '';
     // Oggi e domani vengono quasi sempre dallo stesso bollettino: pubblicazione e validità una volta sola.
-    const once = entry.today && entry.tomorrow && sameMeta(entry.today, entry.tomorrow);
-    const today = entry.today
+    const done = !archive && aval.today === romeDate() && todayDone(entry);
+    const once = !done && entry.today && entry.tomorrow && sameMeta(entry.today, entry.tomorrow);
+    const today = done ? '' : entry.today
       ? dayBlock(`${prefix}${esc(longDay(aval.today))}`, entry.today, place, aval.today, { meta: !once, archive })
       : `<div class="aval-day"><p class="aval-title">${prefix}${esc(longDay(aval.today))}</p>
          <p class="muted">Nessun bollettino per questa zona${archive ? ' in quel giorno' : ' oggi (fuori stagione o non ancora uscito)'}.</p></div>`;

@@ -424,6 +424,15 @@ export async function loadAvalanche(places, { force = false, day = null, store =
   return result;
 }
 
+// Il bollettino di oggi non serve più quando è uscito quello di domani e sono passate
+// le 16 (ora italiana) o la sua scadenza ("valido fino a"). Solo per il giorno corrente.
+export function todayDone(entry, now = new Date()) {
+  if (!entry?.today || !entry?.tomorrow) return false;
+  const hour = Number(new Intl.DateTimeFormat('en-GB', { hour: '2-digit', hourCycle: 'h23', timeZone: 'Europe/Rome' }).format(now));
+  const ended = entry.today.validTo && Date.parse(entry.today.validTo) <= now.getTime();
+  return hour >= 16 || !!ended;
+}
+
 // I bollettini si aggiornano: niente memo tra un caricamento e l'altro.
 export async function getJsonFresh(url) {
   const r = await fetchTimeout(url, { cache: 'no-cache' });

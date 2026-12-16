@@ -154,3 +154,12 @@ test('regione non nota: si provano i servizi che coprono il punto', async () => 
   assert.ok(candidateRegions(45.936, 7.631).includes('IT-23'));
   assert.deepEqual(candidateRegions(40, 10), []);
 });
+
+import { todayDone } from '../js/avalanche.js';
+test('todayDone: oggi sparisce dopo le 16 se c\'è domani', () => {
+  const e = { today: { validTo: '2026-12-16T16:00:00Z' }, tomorrow: {} };
+  assert.equal(todayDone(e, new Date('2026-12-16T14:00:00Z')), false); // 15:00 Roma
+  assert.equal(todayDone(e, new Date('2026-12-16T15:30:00Z')), true); // 16:30 Roma
+  assert.equal(todayDone({ today: {}, tomorrow: null }, new Date('2026-12-16T18:00:00Z')), false);
+  assert.equal(todayDone({ today: { validTo: '2026-12-16T09:00:00Z' }, tomorrow: {} }, new Date('2026-12-16T10:00:00Z')), true);
+});
