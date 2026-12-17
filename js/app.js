@@ -207,11 +207,6 @@ function windowTitle(w) {
 // ▲ arancione attenzione, ✕ rosso pericolo, ○ nessun pericolo ma meteo non buono. Solo per i prossimi 3 giorni.
 // Forme diverse oltre ai colori: si distinguono anche da chi confonde rosso e verde.
 const winClass = (w) => `win win-${w.status}${w.status === 'aperta' && w.noBulletin ? ' win-nobul' : ''}`;
-function windowMark(w) {
-  if (!w) return '<span class="win"></span>';
-  const t = esc(windowTitle(w));
-  return `<span class="${winClass(w)}" role="img" aria-label="${t}" title="${t}"></span>`;
-}
 
 // Rosa a 8 spicchi (stile bollettino): versanti caricati dal vento pieni, quelli scelti dall'utente bordati.
 function aspectRose(loaded, mine = [], size = 64) {
@@ -251,14 +246,9 @@ document.addEventListener(
 const sg = (st) => `<span class="win legend win-${st}" aria-hidden="true"></span>`;
 // Ogni fattore è una riga con il suo segno; la spiegazione si apre toccandola.
 const HELP_FACTORS = [
-  ['neve', 'Neve fresca', `${sg('avvisi')} ${sg('chiusa')}`, `
+  ['neve', 'Neve fresca', sg('avvisi'), `
     <p>La neve appena caduta non è ancora legata al manto sottostante. Il pericolo è massimo durante e subito dopo la nevicata, poi la neve si assesta. Per questo sommiamo la neve di oggi e di ieri per intero e quella di 2 giorni fa per metà.</p>
-    <p>Quanta neve è troppa dipende da come è caduta (SLF). Con vento forte (40 km/h o più) la neve si pressa in lastre su un fondo che non la tiene. Con gran freddo (sotto −7 °C) i primi centimetri restano leggeri e si legano male. Con vento debole e temperature vicine a 0 °C la neve si lega in fretta. Conta solo il vento dei giorni di nevicata.</p>
-    <table class="win-tab"><thead><tr><th>Come è caduta</th><th>${sg('aperta')}</th><th>${sg('avvisi')}</th><th>${sg('chiusa')}</th></tr></thead><tbody>
-      <tr><td>vento forte o gran freddo</td><td>&lt; 10 cm</td><td>10–20</td><td>&gt; 20</td></tr>
-      <tr><td>vento medio (20–40 km/h)</td><td>&lt; 20 cm</td><td>20–30</td><td>&gt; 30</td></tr>
-      <tr><td>vento debole</td><td>&lt; 30 cm</td><td>30–40</td><td>&gt; 40</td></tr>
-    </tbody></table>
+    <p>Da 50 cm in su il giorno prende ${sg('avvisi')} arancione. Sotto i 50 cm nessun segno. Mai ${sg('chiusa')} per la sola neve: le previsioni di neve alta sono quasi sempre più alte di quella che cade davvero.</p>
     <p>Dopo 5 o più giorni secchi la superficie della neve vecchia diventa incoerente e la neve nuova ci si lega male: in quel caso bastano 10 cm per ${sg('avvisi')}.</p>`],
   ['accumuli', 'Vento e accumuli', sg('avvisi'), `
     <p>Il vento toglie la neve soffice dai versanti esposti e la deposita su quelli riparati: dietro le creste, nei canali, nelle conche. Gli accumuli sembrano neve bella ma possono staccarsi al passaggio di uno sciatore.</p>
@@ -281,7 +271,7 @@ const windowHelp = () => `<div class="win-help">
   <div class="help-list">${HELP_FACTORS.map(([id, name, signs, body]) => `<details class="help-item" data-open-key="help|${id}" ${openDays.has(`help|${id}`) ? 'open' : ''}>
     <summary><span class="help-name">${name}</span><span class="help-signs">${signs}</span><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></summary>
     <div class="help-body">${body}</div></details>`).join('')}</div>
-  <p class="muted">Fonti: SLF ("Achtung Lawinen!"), EAWS (problemi valanghivi). Il peso della neve di 2 giorni fa e il rosso da 40 cm con vento debole sono nostre scelte.</p>
+  <p class="muted">Fonti: SLF ("Achtung Lawinen!"), EAWS (problemi valanghivi). Il peso della neve di 2 giorni fa e la soglia di 50 cm sono nostre scelte.</p>
 </div>`;
 
 // Segno di una riga dell'elenco dei pericoli.
@@ -822,12 +812,11 @@ function snowStrip(s) {
   </div>`;
 }
 
-// Scheda unica dei Preferiti: neve accanto al nome (24 h, 1-5, 6-10 giorni) e 7 giorni con cielo, neve, vento e segno dei pericoli (primi 3).
+// Scheda unica dei Preferiti: neve accanto al nome (24 h, 1-5, 6-10 giorni) e 7 giorni con cielo, neve e vento.
 function forecastCard(place) {
   const band = overviewBand(place);
   const s = summaryOf(place, band);
   if (!s) return `<article class="place">${placeHead(place)}<p class="muted pad">Dati non disponibili</p></article>`;
-  const wins = windowsFor(place, band) || [];
   const cols = s.days
     .slice(0, 7)
     .map(
@@ -837,7 +826,6 @@ function forecastCard(place) {
         ${dayIcon(d)}
         ${snowDay(d)}
         <span class="fc-w" title="${d.wind ? `Vento massimo: ${Math.round(d.wind.speed)} km/h da ${compass(d.wind.dir)}` : ''}">${d.wind ? `${windArrow(d.wind.dir)}${Math.round(d.wind.speed)}` : '–'}</span>
-        ${windowMark(wins[i])}
       </a>`,
     )
     .join('');
@@ -918,10 +906,9 @@ function renderOverview() {
     </div>`}
     <details class="explain">
       <summary>Come leggere</summary>
-      <p>Accanto al nome: neve delle ultime 24 ore e totali a 1-5 e 6-10 giorni. Per ogni giorno: massima, cielo, cm di neve, vento e, nei prossimi 3 giorni, il segno dei pericoli. I posti con la stella stanno in alto. L'ordine si sceglie in alto; con le frecce riordini quelli con la stella.</p>
+      <p>Accanto al nome: neve delle ultime 24 ore e totali a 1-5 e 6-10 giorni. Per ogni giorno: massima, cielo, cm di neve, vento. I posti con la stella stanno in alto. L'ordine si sceglie in alto; con le frecce riordini quelli con la stella.</p>
       <p>Polvere prossimi 3 giorni: in cima i posti con la neve fresca migliore tra oggi e dopodomani. Contano i cm caduti nel giorno e il giorno prima, ridotti se la neve è pesante o se ci sono vento forte, caldo o pioggia. Conta solo la neve, non i pericoli. Accanto alla quota: qualità e giorno migliore (Ottima, Buona, Discreta). A parità, decide la neve dei prossimi 5 giorni.</p>
       <p>Neve stimata: mediana tra i modelli (${MODELS.map((m) => m.label).join(', ')}). Tieni il dito su un numero per l'intervallo tra i modelli. Dall'8° giorno restano solo ECMWF e GFS.</p>
-      <p>Segno dei prossimi 3 giorni: <span class="win win-chiusa legend"></span> pericolo · <span class="win win-avvisi legend"></span> attenzione · <span class="win win-aperta legend"></span> nessun pericolo, meteo buono (<span class="win win-aperta win-nobul legend"></span> senza bollettino) · <span class="win win-meteo legend"></span> nessun pericolo, meteo non buono. Un pericolo conta più del meteo.</p>
       <p>Quota di metà per tutti i posti; nella pagina del posto scegli valle, metà o cima. Vento: alla quota del posto, in km/h e con la provenienza. Raffiche: vicino al suolo.</p>
     </details>`;
 }

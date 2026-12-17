@@ -449,7 +449,6 @@ body.radar-mode main {
 .fc-ico { display: inline-flex; align-items: center; }
 .fc-ico svg { width: 24px; height: 24px; }
 .fc-ico .fc-wind { width: 16px; height: 16px; color: #ffd166; margin-left: -3px; }
-.fc-day .win { width: 15px; height: 15px; margin-top: 2px; }
 
 /* ---------- Dettaglio: grafici ---------- */
 .detail-card .place-foot { display: none; }
