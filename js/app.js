@@ -1,8 +1,9 @@
 import { PLACES, BANDS, REGIONS, externalLinks, webcamUrl, WEBCAM_ICON } from './places.js';
 import { roseSvg } from './rose.js';
 import { MODELS, rangeText, roundCm, compass, totalRange } from './snow.js';
-import { loadAdviceForecast, loadForecast, loadDetail, loadSlr, cachedForecast, cachedBand, overviewBand } from './forecast.js';
-import { snowBars, lineChart, precipStrip, scrollCharts, setChartWidth, chartHourAt, chartSlotAt } from './charts.js';
+import { loadAdviceForecast, loadForecast, loadDetail, loadSlr, loadClouds, cachedForecast, cachedBand, overviewBand } from './forecast.js';
+import { cloudSegments, cloudNear, cloudZones, cloudVerdict, density } from './clouds.js';
+import { cloudCorridor, snowBars, lineChart, precipStrip, scrollCharts, setChartWidth, chartHourAt, chartSlotAt } from './charts.js';
 import { powderDays } from './powder.js';
 import { powderRank } from './rank.js';
 import { loadPrefs, savePrefs } from './storage.js';
@@ -940,6 +941,7 @@ const CHARTS = [
   { id: 'gust', help: "Punte di vento vicino al suolo, più forti del vento medio. Pillola sotto il giorno: raffica massima.", label: 'Raffiche', unit: 'km/h', min: 0, minSpan: 40, bands: true, step: (r) => (r <= 80 ? 10 : 20) },
   { id: 'temp', help: "Temperatura dell'aria alla quota scelta. Pillola sotto il giorno: minima / massima.", label: 'Temperatura', unit: '°C', ref: 0, step: (r) => (r <= 40 ? 5 : 10), tick: (v) => `${v}°` },
   { id: 'cloud', help: "Parte di cielo coperta.", label: 'Nuvole', unit: '%', min: 0, max: 100, step: () => 25, tick: (v) => `${v}%` },
+  { id: 'cloudBase', help: "Il corridoio azzurro è la fascia di quota occupata dalle nuvole (bordo alto = cima, bordo basso = base), ogni 3 ore. Il colore cambia con la quota: pieno dove la nuvola è fitta (aria satura), trasparente dove è rada, vuoto dove l'aria è asciutta. La riga bianca è la quota del posto: corridoio sotto la riga = sei sopra le nuvole; riga dentro il corridoio = sei nelle nuvole; corridoio sopra la riga = nuvole sopra di te; niente corridoio = cielo libero. Toccando una colonna lo leggi a parole. Stima dall'umidità ai livelli in quota dei modelli (uno ogni 500-1000 m): indicativa.", label: 'Quota nuvole', unit: 'm', custom: true },
   { id: 'snowLine', help: "Sopra questa quota cade neve, sotto piove.", label: 'Quota neve', unit: 'm', ref: 'elev', step: (r) => (r <= 3000 ? 500 : 1000), tick: (v) => (v >= 1000 ? `${(v / 1000).toFixed(1).replace('.0', '')}k` : `${v}`) },
 ];
 const WIND_BANDS = [
@@ -958,6 +960,10 @@ async function ensureDetail(place, band, force = false) {
   const old = state.detail?.key === key ? state.detail.data : null;
   state.detail = { key, loading: !old, data: old, error: null };
   // Rapporto neve/acqua dai profili in quota: chiamata a parte, non fa aspettare i grafici.
+  loadClouds(place, band, { force }).then((clouds) => {
+    state.clouds = { key, data: clouds };
+    if (route().tab === 'posto') render();
+  });
   loadSlr(place, band, { force }).then((slr) => {
     state.slr = { key, data: slr };
     if (route().tab === 'posto') render();
@@ -1056,6 +1062,7 @@ function showChartTip(inner, clientX) {
   const src = hl ? series.byModel[hl] : series.median;
   const t = series.times[i];
   const d = new Date(`${t.slice(0, 10)}T12:00:00`);
+  if (cur.custom) return showTipHtml(inner, frac, r, d, t, [cloudTip(t) || '<b>dato non disponibile</b>']);
   const vals = Object.values(series.byModel).map((m) => m[cur.id][i]).filter((v) => v != null);
   const sn = src.snow[i] ?? 0;
   const rn = src.rain[i] ?? 0;
@@ -1066,6 +1073,22 @@ function showChartTip(inner, clientX) {
     rn > 0.1 ? `<span class="tip-rain">pioggia ${rn < 1 ? rn.toFixed(1).replace('.', ',') : Math.round(rn)} mm</span>` : '',
     src.cloud?.[i] != null && cur.id !== 'cloud' ? `<span class="tip-cloud">nuvole ${Math.round(src.cloud[i])}%</span>` : '',
   ].filter(Boolean);
+  showTipHtml(inner, frac, r, d, t, lines);
+}
+function cloudTip(t) {
+  const g = state.clouds?.data;
+  const layers = g?.layers[g.times.indexOf(t)];
+  const elev = state.detail.data.elev;
+  const v = cloudVerdict(cloudZones(layers, elev));
+  if (!v) return '';
+  const m = cloudNear(layers, elev);
+  const r = (x) => Math.round(x / 100) * 100;
+  const segs = cloudSegments(layers).map((c) => `${r(c.base)}-${r(c.top)} m ${density(c.f)}`).join(', ');
+  const where = segs ? ` <span class="tip-range">nuvole: ${segs}</span>` : '';
+  const text = { dentro: 'Sei dentro le nuvole', sopra: 'Sei sopra le nuvole', sotto: 'Nuvole sopra di te', 'in mezzo': 'Nuvole sopra e sotto di te', libero: 'Cielo libero' }[v];
+  return `<b>${text}</b>${where}`;
+}
+function showTipHtml(inner, frac, r, d, t, lines) {
   let tip = inner.querySelector('.chart-tip');
   if (!tip) {
     inner.insertAdjacentHTML('beforeend', '<div class="chart-cursor"></div><div class="chart-tip" role="status"></div>');
@@ -1139,7 +1162,8 @@ function chartBlock(place, band) {
   const hl = state.prefs.chartModel && series.byModel[state.prefs.chartModel] ? state.prefs.chartModel : '';
   const elev = d.data.elev;
   const ref = cur.ref === 'elev' ? { value: elev, label: `quota ${elev} m` } : cur.ref === 0 ? { value: 0, label: '0 °C' } : null;
-  const chart = cur.id === 'snowTotal' ? snowBars(series, { highlight: hl, color: snowColor }) : lineChart(series, {
+  const clouds = state.clouds?.key === `${place.id}|${band}|${place.elevations[band]}` ? state.clouds.data : null;
+  const chart = cur.id === 'cloudBase' ? (clouds ? cloudCorridor(series.times, clouds, { elev }) : '<p class="loading">Caricamento nuvole in quota…</p>') : cur.id === 'snowTotal' ? snowBars(series, { highlight: hl, color: snowColor }) : lineChart(series, {
     pill: dayPill(cur.id, series, hl),
     key: cur.id,
     label: cur.label,
@@ -1154,7 +1178,7 @@ function chartBlock(place, band) {
     fmt: cur.tick || null,
   });
   // Valore "in fondo" della linea mediana (o del modello scelto) per la legenda.
-  const src = hl ? series.byModel[hl][cur.id] : series.median[cur.id];
+  const src = cur.custom ? [] : hl ? series.byModel[hl][cur.id] : series.median[cur.id];
   const lastVal = [...src].reverse().find((v) => v != null);
   const tabs = CHARTS.map(
     (c) => `<button type="button" class="chip" role="tab" aria-selected="${c.id === cur.id}" data-chart="${c.id}">${c.label}</button>`,
@@ -1167,12 +1191,14 @@ function chartBlock(place, band) {
   return `<section class="charts">
     <div class="chips scroll" role="tablist" aria-label="Grafico" data-keep-scroll="chart-tabs">${tabs}</div>
     ${state.info.chart ? `<p class="chart-help">${esc(cur.help)}</p>` : ''}
-    <div class="chart-bar">${infoBtn('chart')}${pick}<span class="chart-legend"${cur.id === 'snowTotal' ? ' hidden' : ''}><span class="lg-med${hl ? ' lg-hl' : ''}"></span>${
+    <div class="chart-bar">${infoBtn('chart')}${cur.custom ? '' : pick}<span class="chart-legend"${cur.id === 'snowTotal' || cur.custom ? ' hidden' : ''}><span class="lg-med${hl ? ' lg-hl' : ''}"></span>${
       hl ? esc(MODELS.find((m) => m.id === hl).label) : 'mediana'
     } · <span class="lg-model"></span> singoli modelli</span></div>
-    ${scrollCharts(chart, cur.id === 'snowTotal' ? '' : precipStrip(series, { highlight: hl }))}
+    ${scrollCharts(chart, cur.id === 'snowTotal' || cur.custom ? '' : precipStrip(series, { highlight: hl }))}
     <p class="chart-foot">${
-      cur.id === 'snowTotal'
+      cur.custom
+        ? 'più pieno = nuvola più fitta, per quota (stima) · riga bianca = quota del posto'
+        : cur.id === 'snowTotal'
         ? `<span class="lg-snow"></span> neve ogni 3 ore <span class="lg-hi"></span> modello più nevoso${lastVal != null ? ` · <b>${roundCm(lastVal)} cm</b> in 10 giorni (${hl ? 'modello scelto' : 'mediana'})` : ''}`
         : '<span class="lg-snow"></span> neve <span class="lg-rain"></span> pioggia <span class="lg-cloud"></span> nuvole'
     }</p>
