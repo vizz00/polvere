@@ -941,7 +941,7 @@ const CHARTS = [
   { id: 'gust', help: "Punte di vento vicino al suolo, più forti del vento medio. Pillola sotto il giorno: raffica massima.", label: 'Raffiche', unit: 'km/h', min: 0, minSpan: 40, bands: true, step: (r) => (r <= 80 ? 10 : 20) },
   { id: 'temp', help: "Temperatura dell'aria alla quota scelta. Pillola sotto il giorno: minima / massima.", label: 'Temperatura', unit: '°C', ref: 0, step: (r) => (r <= 40 ? 5 : 10), tick: (v) => `${v}°` },
   { id: 'cloud', help: "Parte di cielo coperta.", label: 'Nuvole', unit: '%', min: 0, max: 100, step: () => 25, tick: (v) => `${v}%` },
-  { id: 'cloudBase', help: "Il corridoio azzurro è la fascia di quota occupata dalle nuvole (bordo alto = cima, bordo basso = base), ogni 3 ore. Più è scuro e pieno, più la nuvola è fitta (aria satura); chiaro e trasparente = nuvola rada. La riga bianca è la quota del posto: corridoio sotto la riga = sei sopra le nuvole; riga dentro il corridoio = sei nelle nuvole; corridoio sopra la riga = nuvole sopra di te; niente corridoio = cielo libero. Toccando una colonna lo leggi a parole. Stima dall'umidità ai livelli in quota dei modelli (uno ogni 500-1000 m): indicativa.", label: 'Quota nuvole', unit: 'm', custom: true },
+  { id: 'cloudBase', help: "Il corridoio azzurro è la fascia di quota occupata dalle nuvole (bordo alto = cima, bordo basso = base), ogni 3 ore. Il colore cambia con la quota: pieno dove la nuvola è fitta (aria satura), trasparente dove è rada, vuoto dove l'aria è asciutta. La riga bianca è la quota del posto: corridoio sotto la riga = sei sopra le nuvole; riga dentro il corridoio = sei nelle nuvole; corridoio sopra la riga = nuvole sopra di te; niente corridoio = cielo libero. Toccando una colonna lo leggi a parole. Stima dall'umidità ai livelli in quota dei modelli (uno ogni 500-1000 m): indicativa.", label: 'Quota nuvole', unit: 'm', custom: true },
   { id: 'snowLine', help: "Sopra questa quota cade neve, sotto piove.", label: 'Quota neve', unit: 'm', ref: 'elev', step: (r) => (r <= 3000 ? 500 : 1000), tick: (v) => (v >= 1000 ? `${(v / 1000).toFixed(1).replace('.0', '')}k` : `${v}`) },
 ];
 const WIND_BANDS = [
@@ -1197,7 +1197,7 @@ function chartBlock(place, band) {
     ${scrollCharts(chart, cur.id === 'snowTotal' || cur.custom ? '' : precipStrip(series, { highlight: hl }))}
     <p class="chart-foot">${
       cur.custom
-        ? 'corridoio = dove stanno le nuvole, più pieno = più fitte (stima) · riga bianca = quota del posto'
+        ? 'più pieno = nuvola più fitta, per quota (stima) · riga bianca = quota del posto'
         : cur.id === 'snowTotal'
         ? `<span class="lg-snow"></span> neve ogni 3 ore <span class="lg-hi"></span> modello più nevoso${lastVal != null ? ` · <b>${roundCm(lastVal)} cm</b> in 10 giorni (${hl ? 'modello scelto' : 'mediana'})` : ''}`
         : '<span class="lg-snow"></span> neve <span class="lg-rain"></span> pioggia <span class="lg-cloud"></span> nuvole'

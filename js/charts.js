@@ -1,4 +1,4 @@
-import { cloudSegments } from './clouds.js';
+import { fractionAt } from './clouds.js';
 
 // Grafici SVG del dettaglio posto: una linea spessa con la mediana dei modelli
 // e linee sottili per ogni modello. Nessuna libreria esterna.
@@ -337,12 +337,18 @@ export function cloudCorridor(times, grid, { elev }) {
     }
   });
   svg += `<clipPath id="clip-corr"><rect x="0" y="${top}" width="${Wd}" height="${bottom - top}"/></clipPath><g clip-path="url(#clip-corr)">`;
+  // Celle da 100 m: il colore segue quanto è fitta la nuvola a quella quota (umidità interpolata tra i livelli).
+  const cell = 100;
   times.forEach((t, i) => {
-    for (const sg of cloudSegments(byTime.get(t))) {
-      const y1 = y(Math.min(hi, sg.top));
-      const y2 = y(Math.max(lo, sg.base));
-      if (y2 - y1 < 0.5) continue;
-      svg += `<rect class="cc-cell" style="fill-opacity:${(0.2 + 0.75 * Math.min(1, (sg.f - 0.25) / 0.7)).toFixed(2)}" x="${(x(i) - slotW / 2).toFixed(1)}" y="${y1.toFixed(1)}" width="${(slotW + 0.6).toFixed(1)}" height="${(y2 - y1).toFixed(1)}"/>`;
+    const layers = byTime.get(t);
+    if (!layers?.length) return;
+    const z0 = Math.max(lo, Math.floor(layers[0].z / cell) * cell);
+    const z1 = Math.min(hi, layers[layers.length - 1].z);
+    for (let z = z0; z < z1; z += cell) {
+      const f = fractionAt(layers, z + cell / 2);
+      if (f == null || f < 0.4) continue;
+      const op = 0.15 + 0.8 * Math.min(1, (f - 0.4) / 0.6);
+      svg += `<rect class="cc-cell" style="fill-opacity:${op.toFixed(2)}" x="${(x(i) - slotW / 2).toFixed(1)}" y="${y(z + cell).toFixed(1)}" width="${(slotW + 0.6).toFixed(1)}" height="${(y(z) - y(z + cell) + 0.6).toFixed(1)}"/>`;
     }
   });
   svg += '</g>';
