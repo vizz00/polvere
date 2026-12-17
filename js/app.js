@@ -207,11 +207,6 @@ function windowTitle(w) {
 // ▲ arancione attenzione, ✕ rosso pericolo, ○ nessun pericolo ma meteo non buono. Solo per i prossimi 3 giorni.
 // Forme diverse oltre ai colori: si distinguono anche da chi confonde rosso e verde.
 const winClass = (w) => `win win-${w.status}${w.status === 'aperta' && w.noBulletin ? ' win-nobul' : ''}`;
-function windowMark(w) {
-  if (!w) return '<span class="win"></span>';
-  const t = esc(windowTitle(w));
-  return `<span class="${winClass(w)}" role="img" aria-label="${t}" title="${t}"></span>`;
-}
 
 // Rosa a 8 spicchi (stile bollettino): versanti caricati dal vento pieni, quelli scelti dall'utente bordati.
 function aspectRose(loaded, mine = [], size = 64) {
@@ -817,12 +812,11 @@ function snowStrip(s) {
   </div>`;
 }
 
-// Scheda unica dei Preferiti: neve accanto al nome (24 h, 1-5, 6-10 giorni) e 7 giorni con cielo, neve, vento e segno dei pericoli (primi 3).
+// Scheda unica dei Preferiti: neve accanto al nome (24 h, 1-5, 6-10 giorni) e 7 giorni con cielo, neve e vento.
 function forecastCard(place) {
   const band = overviewBand(place);
   const s = summaryOf(place, band);
   if (!s) return `<article class="place">${placeHead(place)}<p class="muted pad">Dati non disponibili</p></article>`;
-  const wins = windowsFor(place, band) || [];
   const cols = s.days
     .slice(0, 7)
     .map(
@@ -832,7 +826,6 @@ function forecastCard(place) {
         ${dayIcon(d)}
         ${snowDay(d)}
         <span class="fc-w" title="${d.wind ? `Vento massimo: ${Math.round(d.wind.speed)} km/h da ${compass(d.wind.dir)}` : ''}">${d.wind ? `${windArrow(d.wind.dir)}${Math.round(d.wind.speed)}` : '–'}</span>
-        ${windowMark(wins[i])}
       </a>`,
     )
     .join('');
@@ -913,10 +906,9 @@ function renderOverview() {
     </div>`}
     <details class="explain">
       <summary>Come leggere</summary>
-      <p>Accanto al nome: neve delle ultime 24 ore e totali a 1-5 e 6-10 giorni. Per ogni giorno: massima, cielo, cm di neve, vento e, nei prossimi 3 giorni, il segno dei pericoli. I posti con la stella stanno in alto. L'ordine si sceglie in alto; con le frecce riordini quelli con la stella.</p>
+      <p>Accanto al nome: neve delle ultime 24 ore e totali a 1-5 e 6-10 giorni. Per ogni giorno: massima, cielo, cm di neve, vento. I posti con la stella stanno in alto. L'ordine si sceglie in alto; con le frecce riordini quelli con la stella.</p>
       <p>Polvere prossimi 3 giorni: in cima i posti con la neve fresca migliore tra oggi e dopodomani. Contano i cm caduti nel giorno e il giorno prima, ridotti se la neve è pesante o se ci sono vento forte, caldo o pioggia. Conta solo la neve, non i pericoli. Accanto alla quota: qualità e giorno migliore (Ottima, Buona, Discreta). A parità, decide la neve dei prossimi 5 giorni.</p>
       <p>Neve stimata: mediana tra i modelli (${MODELS.map((m) => m.label).join(', ')}). Tieni il dito su un numero per l'intervallo tra i modelli. Dall'8° giorno restano solo ECMWF e GFS.</p>
-      <p>Segno dei prossimi 3 giorni: <span class="win win-chiusa legend"></span> pericolo · <span class="win win-avvisi legend"></span> attenzione · <span class="win win-aperta legend"></span> nessun pericolo, meteo buono (<span class="win win-aperta win-nobul legend"></span> senza bollettino) · <span class="win win-meteo legend"></span> nessun pericolo, meteo non buono. Un pericolo conta più del meteo.</p>
       <p>Quota di metà per tutti i posti; nella pagina del posto scegli valle, metà o cima. Vento: alla quota del posto, in km/h e con la provenienza. Raffiche: vicino al suolo.</p>
     </details>`;
 }
