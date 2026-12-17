@@ -2,7 +2,7 @@ import { PLACES, BANDS, REGIONS, externalLinks, webcamUrl, WEBCAM_ICON } from '.
 import { roseSvg } from './rose.js';
 import { MODELS, rangeText, roundCm, compass, totalRange } from './snow.js';
 import { loadAdviceForecast, loadForecast, loadDetail, loadSlr, loadClouds, cachedForecast, cachedBand, overviewBand } from './forecast.js';
-import { cloudNear, cloudZones, cloudVerdict } from './clouds.js';
+import { cloudSegments, cloudNear, cloudZones, cloudVerdict, density } from './clouds.js';
 import { cloudCorridor, snowBars, lineChart, precipStrip, scrollCharts, setChartWidth, chartHourAt, chartSlotAt } from './charts.js';
 import { powderDays } from './powder.js';
 import { powderRank } from './rank.js';
@@ -941,7 +941,7 @@ const CHARTS = [
   { id: 'gust', help: "Punte di vento vicino al suolo, più forti del vento medio. Pillola sotto il giorno: raffica massima.", label: 'Raffiche', unit: 'km/h', min: 0, minSpan: 40, bands: true, step: (r) => (r <= 80 ? 10 : 20) },
   { id: 'temp', help: "Temperatura dell'aria alla quota scelta. Pillola sotto il giorno: minima / massima.", label: 'Temperatura', unit: '°C', ref: 0, step: (r) => (r <= 40 ? 5 : 10), tick: (v) => `${v}°` },
   { id: 'cloud', help: "Parte di cielo coperta.", label: 'Nuvole', unit: '%', min: 0, max: 100, step: () => 25, tick: (v) => `${v}%` },
-  { id: 'cloudBase', help: "Il corridoio azzurro è la fascia di quota occupata dalle nuvole (bordo alto = cima, bordo basso = base), ogni 3 ore. La riga bianca è la quota del posto: corridoio sotto la riga = sei sopra le nuvole; riga dentro il corridoio = sei nelle nuvole; corridoio sopra la riga = nuvole sopra di te; niente corridoio = cielo libero. Toccando una colonna lo leggi a parole. Stima dall'umidità ai livelli in quota dei modelli (uno ogni 500-1000 m): indicativa.", label: 'Quota nuvole', unit: 'm', custom: true },
+  { id: 'cloudBase', help: "Il corridoio azzurro è la fascia di quota occupata dalle nuvole (bordo alto = cima, bordo basso = base), ogni 3 ore. Più è scuro e pieno, più la nuvola è fitta (aria satura); chiaro e trasparente = nuvola rada. La riga bianca è la quota del posto: corridoio sotto la riga = sei sopra le nuvole; riga dentro il corridoio = sei nelle nuvole; corridoio sopra la riga = nuvole sopra di te; niente corridoio = cielo libero. Toccando una colonna lo leggi a parole. Stima dall'umidità ai livelli in quota dei modelli (uno ogni 500-1000 m): indicativa.", label: 'Quota nuvole', unit: 'm', custom: true },
   { id: 'snowLine', help: "Sopra questa quota cade neve, sotto piove.", label: 'Quota neve', unit: 'm', ref: 'elev', step: (r) => (r <= 3000 ? 500 : 1000), tick: (v) => (v >= 1000 ? `${(v / 1000).toFixed(1).replace('.0', '')}k` : `${v}`) },
 ];
 const WIND_BANDS = [
@@ -1083,7 +1083,8 @@ function cloudTip(t) {
   if (!v) return '';
   const m = cloudNear(layers, elev);
   const r = (x) => Math.round(x / 100) * 100;
-  const where = m ? ` <span class="tip-range">nuvole tra ${r(m.base)} e ${r(m.top)} m</span>` : '';
+  const segs = cloudSegments(layers).map((c) => `${r(c.base)}-${r(c.top)} m ${density(c.f)}`).join(', ');
+  const where = segs ? ` <span class="tip-range">nuvole: ${segs}</span>` : '';
   const text = { dentro: 'Sei dentro le nuvole', sopra: 'Sei sopra le nuvole', sotto: 'Nuvole sopra di te', 'in mezzo': 'Nuvole sopra e sotto di te', libero: 'Cielo libero' }[v];
   return `<b>${text}</b>${where}`;
 }
@@ -1196,7 +1197,7 @@ function chartBlock(place, band) {
     ${scrollCharts(chart, cur.id === 'snowTotal' || cur.custom ? '' : precipStrip(series, { highlight: hl }))}
     <p class="chart-foot">${
       cur.custom
-        ? 'corridoio = dove stanno le nuvole (stima) · riga bianca = quota del posto'
+        ? 'corridoio = dove stanno le nuvole, più pieno = più fitte (stima) · riga bianca = quota del posto'
         : cur.id === 'snowTotal'
         ? `<span class="lg-snow"></span> neve ogni 3 ore <span class="lg-hi"></span> modello più nevoso${lastVal != null ? ` · <b>${roundCm(lastVal)} cm</b> in 10 giorni (${hl ? 'modello scelto' : 'mediana'})` : ''}`
         : '<span class="lg-snow"></span> neve <span class="lg-rain"></span> pioggia <span class="lg-cloud"></span> nuvole'

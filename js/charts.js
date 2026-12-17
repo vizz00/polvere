@@ -342,7 +342,7 @@ export function cloudCorridor(times, grid, { elev }) {
       const y1 = y(Math.min(hi, sg.top));
       const y2 = y(Math.max(lo, sg.base));
       if (y2 - y1 < 0.5) continue;
-      svg += `<rect class="cc-cell" x="${(x(i) - slotW / 2).toFixed(1)}" y="${y1.toFixed(1)}" width="${(slotW + 0.6).toFixed(1)}" height="${(y2 - y1).toFixed(1)}"/>`;
+      svg += `<rect class="cc-cell" style="fill-opacity:${(0.2 + 0.75 * Math.min(1, (sg.f - 0.25) / 0.7)).toFixed(2)}" x="${(x(i) - slotW / 2).toFixed(1)}" y="${y1.toFixed(1)}" width="${(slotW + 0.6).toFixed(1)}" height="${(y2 - y1).toFixed(1)}"/>`;
     }
   });
   svg += '</g>';

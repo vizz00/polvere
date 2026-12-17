@@ -124,18 +124,22 @@ export function cloudVerdict(z, min = 0.5) {
   return 'libero';
 }
 
-/** Corridoi di nuvola di un passo: [{ base, top }] in metri, dove la nuvola è almeno `min` (passo 50 m). */
-export function cloudSegments(layers, min = 0.5) {
+/** Corridoi di nuvola di un passo: [{ base, top, f }] in metri (passo 50 m); f = quanto è fitta (0-1, media). */
+export function cloudSegments(layers, min = 0.25) {
   if (!layers?.length) return [];
   const out = [];
   let cur = null;
   for (let z = layers[0].z; z <= layers[layers.length - 1].z; z += 50) {
     const f = fractionAt(layers, z);
     if (f != null && f >= min) {
-      if (!cur) out.push((cur = { base: z, top: z }));
+      if (!cur) out.push((cur = { base: z, top: z, sum: 0, n: 0 }));
       cur.top = z;
+      cur.sum += f;
+      cur.n++;
     } else cur = null;
   }
-  // Una nuvola che tocca il livello più basso o più alto continua oltre: si estende fino al bordo dei dati.
-  return out;
+  return out.map((c) => ({ base: c.base, top: c.top, f: c.sum / c.n }));
 }
+
+/** Parola per quanto è fitta una nuvola. */
+export const density = (f) => (f >= 0.85 ? 'fitta' : f >= 0.6 ? 'media' : 'rada');
