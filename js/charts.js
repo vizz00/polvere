@@ -337,8 +337,8 @@ export function cloudCorridor(times, grid, { elev }) {
     }
   });
   svg += `<clipPath id="clip-corr"><rect x="0" y="${top}" width="${Wd}" height="${bottom - top}"/></clipPath><g clip-path="url(#clip-corr)">`;
-  // Celle da 100 m: il colore segue quanto è fitta la nuvola a quella quota (umidità interpolata tra i livelli).
-  const cell = 100;
+  // Celle da 250 m, quattro tonalità: il colore segue quanto è fitta la nuvola a quella quota (umidità interpolata tra i livelli).
+  const cell = 250;
   times.forEach((t, i) => {
     const layers = byTime.get(t);
     if (!layers?.length) return;
@@ -347,7 +347,7 @@ export function cloudCorridor(times, grid, { elev }) {
     for (let z = z0; z < z1; z += cell) {
       const f = fractionAt(layers, z + cell / 2);
       if (f == null || f < 0.4) continue;
-      const op = 0.15 + 0.8 * Math.min(1, (f - 0.4) / 0.6);
+      const op = [0.25, 0.5, 0.75, 0.95][Math.min(3, Math.floor(((f - 0.4) / 0.6) * 4))];
       svg += `<rect class="cc-cell" style="fill-opacity:${op.toFixed(2)}" x="${(x(i) - slotW / 2).toFixed(1)}" y="${y(z + cell).toFixed(1)}" width="${(slotW + 0.6).toFixed(1)}" height="${(y(z) - y(z + cell) + 0.6).toFixed(1)}"/>`;
     }
   });
