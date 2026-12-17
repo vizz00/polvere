@@ -875,3 +875,5 @@ h1, h2, h3, .page-title, .summary-main, .total-num, .place-head .ss-cell b, .dl 
 .st-old .age-old { opacity: 1; }
 .chart .cz-row { fill: #fff; fill-opacity: .04; } .chart .cz-at { stroke: #9fb6ff; stroke-opacity: .6; stroke-width: 1; } .chart .cz-cell { fill: #dfe8ff; } .chart .cz-l { font-size: 10px; fill: #e8eefc; opacity: .8; }
 .chart .cz-l { paint-order: stroke; stroke: #0d1a3d; stroke-width: 3px; stroke-linejoin: round; opacity: 1; }
+.chart .cc-cell { fill: #8fb0ff; fill-opacity: .8; }
+.chart .cc-ref { stroke: #fff; stroke-width: 2.4; }

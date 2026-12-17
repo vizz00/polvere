@@ -123,3 +123,19 @@ export function cloudVerdict(z, min = 0.5) {
   if (above) return 'sotto';
   return 'libero';
 }
+
+/** Corridoi di nuvola di un passo: [{ base, top }] in metri, dove la nuvola è almeno `min` (passo 50 m). */
+export function cloudSegments(layers, min = 0.5) {
+  if (!layers?.length) return [];
+  const out = [];
+  let cur = null;
+  for (let z = layers[0].z; z <= layers[layers.length - 1].z; z += 50) {
+    const f = fractionAt(layers, z);
+    if (f != null && f >= min) {
+      if (!cur) out.push((cur = { base: z, top: z }));
+      cur.top = z;
+    } else cur = null;
+  }
+  // Una nuvola che tocca il livello più basso o più alto continua oltre: si estende fino al bordo dei dati.
+  return out;
+}
