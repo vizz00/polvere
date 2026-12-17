@@ -941,7 +941,7 @@ const CHARTS = [
   { id: 'gust', help: "Punte di vento vicino al suolo, più forti del vento medio. Pillola sotto il giorno: raffica massima.", label: 'Raffiche', unit: 'km/h', min: 0, minSpan: 40, bands: true, step: (r) => (r <= 80 ? 10 : 20) },
   { id: 'temp', help: "Temperatura dell'aria alla quota scelta. Pillola sotto il giorno: minima / massima.", label: 'Temperatura', unit: '°C', ref: 0, step: (r) => (r <= 40 ? 5 : 10), tick: (v) => `${v}°` },
   { id: 'cloud', help: "Parte di cielo coperta.", label: 'Nuvole', unit: '%', min: 0, max: 100, step: () => 25, tick: (v) => `${v}%` },
-  { id: 'cloudBase', help: "Quota da cui iniziano le nuvole. Riga bianca: quota del posto. Linea sotto la riga: sei dentro o sopra le nuvole, con più visibilità se sali sopra la cima. Linea sopra la riga: le nuvole restano sopra di te. Dove la linea si interrompe il cielo è libero. Toccando una colonna si legge anche la cima. È una stima dall'umidità ai livelli in quota dei modelli (uno ogni 500-1000 m): la quota è indicativa.", label: 'Base nuvole', unit: 'm', custom: true, ref: 'elev', step: (r) => (r <= 3000 ? 500 : 1000), tick: (v) => (v >= 1000 ? `${(v / 1000).toFixed(1).replace('.0', '')}k` : `${v}`) },
+  { id: 'cloudBase', help: "Fino a che quota arrivano le nuvole (la cima). Riga bianca: quota del posto. Linea sotto la riga: sei sopra le nuvole, quindi sole e visibilità. Linea sopra la riga: sei dentro le nuvole, o stanno sopra di te, fino a quella quota. Dove la linea manca il cielo è libero. Toccando una colonna si legge anche la base. Stima dall'umidità ai livelli in quota dei modelli (uno ogni 500-1000 m): la quota è indicativa.", label: 'Cima nuvole', unit: 'm', custom: true, ref: 'elev', step: (r) => (r <= 3000 ? 500 : 1000), tick: (v) => (v >= 1000 ? `${(v / 1000).toFixed(1).replace('.0', '')}k` : `${v}`) },
   { id: 'snowLine', help: "Sopra questa quota cade neve, sotto piove.", label: 'Quota neve', unit: 'm', ref: 'elev', step: (r) => (r <= 3000 ? 500 : 1000), tick: (v) => (v >= 1000 ? `${(v / 1000).toFixed(1).replace('.0', '')}k` : `${v}`) },
 ];
 const WIND_BANDS = [
@@ -1075,16 +1075,16 @@ function showChartTip(inner, clientX) {
   ].filter(Boolean);
   showTipHtml(inner, frac, r, d, t, lines);
 }
-// Serie per il grafico "Base nuvole": base della fascia di nuvola più vicina al posto, ogni 3 ore.
+// Serie per il grafico "Cima nuvole": cima della fascia di nuvola più vicina al posto, ogni 3 ore.
 function cloudBaseChart(series, clouds, cur, ref, elev) {
   const byTime = new Map(clouds.times.map((t, i) => [t, clouds.layers[i]]));
   const base = series.times.map((t) => {
     const l = byTime.get(t);
-    return l?.length ? cloudNear(l, elev)?.base ?? null : null;
+    return l?.length ? cloudNear(l, elev)?.top ?? null : null;
   });
   const fake = { times: series.times, byModel: {}, median: { cloudBase: base } };
   if (!base.some((v) => v != null)) return '<p class="muted">Cielo libero nei prossimi giorni (o dato non disponibile).</p>';
-  return lineChart(fake, { key: 'cloudBase', label: cur.label, ref, step: cur.step, fmt: cur.tick });
+  return lineChart(fake, { key: 'cloudBase', label: cur.label, ref, step: cur.step, fmt: cur.tick, max: Math.ceil((elev + 2000) / 500) * 500 });
 }
 function cloudTip(t) {
   const g = state.clouds?.data;
@@ -1203,7 +1203,7 @@ function chartBlock(place, band) {
     ${scrollCharts(chart, cur.id === 'snowTotal' || cur.custom ? '' : precipStrip(series, { highlight: hl }))}
     <p class="chart-foot">${
       cur.custom
-        ? 'linea = base delle nuvole (stima) · riga bianca = quota del posto · linea interrotta = cielo libero'
+        ? 'linea = cima delle nuvole (stima) · riga bianca = quota del posto · sotto la riga sei sopra le nuvole · linea interrotta = cielo libero'
         : cur.id === 'snowTotal'
         ? `<span class="lg-snow"></span> neve ogni 3 ore <span class="lg-hi"></span> modello più nevoso${lastVal != null ? ` · <b>${roundCm(lastVal)} cm</b> in 10 giorni (${hl ? 'modello scelto' : 'mediana'})` : ''}`
         : '<span class="lg-snow"></span> neve <span class="lg-rain"></span> pioggia <span class="lg-cloud"></span> nuvole'
