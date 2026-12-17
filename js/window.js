@@ -13,10 +13,11 @@ export const RULES = {
   // Neve fresca: peso dei giorni (oggi, ieri, 2 giorni fa). Il peso è una scelta nostra:
   // la neve nuova è più pericolosa durante e subito dopo la nevicata, poi si assesta (EAWS).
   snowWeights: [1, 1, 0.5],
-  // Neve fresca critica SLF in 1-3 giorni (cm): intervallo [basso, alto].
-  // Sotto il basso nessun segnale, dentro l'intervallo ▲, oltre l'alto ✕.
-  // Con vento debole il rosso parte da 40 cm (SLF dice 50: scelta di Riccardo, più prudente).
-  critical: { sfavorevoli: [10, 20], medie: [20, 30], favorevoli: [30, 40] },
+  // Neve fresca in 1-3 giorni (cm): da 50 cm in su ▲ arancione, sotto nessun segnale (scelta di Riccardo, 17/12):
+  // le previsioni di neve alta sono quasi sempre più alte del reale, quindi niente ✕ rossa per la neve.
+  freshWarn: 50,
+  // Con un fondo rimasto secco bastano 10 cm per ▲ (vedi weakBase).
+  weakBaseMin: 10,
   strongWind: 40, // km/h mentre nevica: "vento forte" SLF, condizioni sfavorevoli
   moderateWind: 20, // km/h mentre nevica: sotto questo il vento è debole (condizioni favorevoli)
   coldUnfavorable: -7, // °C mentre nevica: freddo che rende sfavorevole la nevicata (SLF: −5/−10)
@@ -128,7 +129,6 @@ const round5 = (x) => Math.round(x / 5) * 5;
 const cm = (x) => (x < 10 ? Math.round(x) : round5(x));
 const mm = (x) => (Math.round(x * 2) / 2).toString().replace('.', ',');
 const SECTOR_NAME = { N: 'nord', NE: 'nord-est', E: 'est', SE: 'sud-est', S: 'sud', SO: 'sud-ovest', O: 'ovest', NO: 'nord-ovest' };
-const HOW = { sfavorevoli: null, medie: 'con vento medio', favorevoli: 'con vento debole' };
 
 /** Valuta un modello per il giorno `index` della lista continua `days` (passati + previsione). */
 function evaluateModel(days, index, id, elev) {
@@ -204,20 +204,12 @@ export function evaluateDay(days, index, elev, { aspects = [], bulletin = null }
   const signals = [];
   const add = (id, level, text, icon, value) => signals.push({ id, level, text, icon, value });
 
-  // 1. Neve fresca critica (SLF): dentro l'intervallo ▲, oltre il limite alto ✕.
+  // 1. Neve fresca: da 50 cm in su ▲ arancione (mai ✕).
   const snowW = pick('snowW', halfGap(5));
   if (snowW >= RULES.snowDay) {
-    const windSnow = pick('windSnow', windGap);
-    const tSnow = pick('tSnow', tempGap);
-    const cond = windSnow >= RULES.strongWind || tSnow <= RULES.coldUnfavorable
-      ? 'sfavorevoli'
-      : windSnow >= RULES.moderateWind ? 'medie' : 'favorevoli';
-    const how = HOW[cond] || (windSnow >= RULES.strongWind ? 'con vento forte' : 'con gran freddo');
-    const [lo, hi] = RULES.critical[cond];
     const head = `Neve ultimi 3 giorni: ${cm(snowW)} cm`;
-    if (snowW > hi) add('critical', 'chiusa', `${head}|caduta ${how}, oltre i ${hi} cm critici`, 'snow', `${cm(snowW)} cm`);
-    else if (snowW >= lo) add('critical', 'avviso', `${head}|caduta ${how}, vicino alla soglia critica (${lo}-${hi} cm)`, 'snow', `${cm(snowW)} cm`);
-    else if (most(evals, 'weakBase') && snowW >= RULES.critical.sfavorevoli[0]) {
+    if (snowW >= RULES.freshWarn) add('critical', 'avviso', `${head}|da ${RULES.freshWarn} cm in su: la neve annunciata di solito è meno`, 'snow', `${cm(snowW)} cm`);
+    else if (most(evals, 'weakBase') && snowW >= RULES.weakBaseMin) {
       add('weakBase', 'avviso', `${head}|su un fondo rimasto secco per ${RULES.dryBefore} giorni o più: può legarsi male`, 'snow', `${cm(snowW)} cm`);
     }
   }

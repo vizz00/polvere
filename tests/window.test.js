@@ -32,15 +32,15 @@ test('giorno sereno, calmo e freddo senza neve: finestra buona', () => {
   assert.equal(w.signals.length, 0);
 });
 
-test('due giorni di neve con vento forte: chiusa (esempio di Riccardo)', () => {
+test('due giorni di neve con vento forte (30 cm): niente ✕ per la sola neve', () => {
   const days = [
     day('2026-01-01', { snow: 15, windMax: 50, transportDir: 315, transportHours: 10, cloud: 100 }),
     day('2026-01-02', { snow: 15, windMax: 45, transportDir: 315, transportHours: 10, cloud: 100 }),
     day('2026-01-03', { snow: 0, windMax: 15 }),
   ];
   const w = evaluateDay(days, 2, ELEV);
-  assert.equal(w.status, 'chiusa');
-  assert.ok(w.signals.some((s) => s.id === 'critical'));
+  assert.notEqual(w.status, 'chiusa');
+  assert.ok(!w.signals.some((s) => s.id === 'critical'));
   assert.deepEqual(w.loaded, ['E', 'SE', 'S']);
 });
 
@@ -103,17 +103,15 @@ test('modelli d\'accordo: un modello che spara da solo non conta', () => {
   assert.deepEqual(w.loaded, []);
 });
 
-test('neve fresca: soglie SLF a intervallo, giallo dentro e rosso oltre', () => {
-  // vento debole → 30-40 cm
-  const calm = (cmToday) => [day('d1'), day('d2', { snow: 0 }), day('d3', { snow: cmToday, cloud: 90 })];
-  assert.ok(!evaluateDay(calm(25), 2, ELEV).signals.some((s) => s.id === 'critical'));
-  assert.equal(evaluateDay(calm(35), 2, ELEV).signals.find((s) => s.id === 'critical').level, 'avviso');
-  const red = evaluateDay(calm(45), 2, ELEV).signals.find((s) => s.id === 'critical');
-  assert.equal(red.level, 'chiusa');
-  assert.equal(red.text, 'Neve ultimi 3 giorni: 45 cm|caduta con vento debole, oltre i 40 cm critici');
-  // freddo mentre nevica → 10-20 cm
+test('neve fresca: sotto 50 cm niente, da 50 cm ▲ arancione (mai ✕)', () => {
+  const calm = (cm) => [day('d1'), day('d2', { snow: 0 }), day('d3', { snow: cm, cloud: 90 })];
+  assert.ok(!evaluateDay(calm(45), 2, ELEV).signals.some((s) => s.id === 'critical'));
+  const o = evaluateDay(calm(55), 2, ELEV);
+  assert.equal(o.signals.find((s) => s.id === 'critical').level, 'avviso');
+  assert.notEqual(o.status, 'chiusa');
+  // anche con vento forte o freddo: stessa soglia
   const cold = [day('d1'), day('d2'), day('d3', { snow: 12, tSnow: -12, cloud: 90 })];
-  assert.equal(evaluateDay(cold, 2, ELEV).signals.find((s) => s.id === 'critical').level, 'avviso');
+  assert.ok(!evaluateDay(cold, 2, ELEV).signals.some((s) => s.id === 'critical'));
 });
 
 test('neve fresca: 2 giorni fa conta metà, il vento senza neve non cambia le condizioni', () => {

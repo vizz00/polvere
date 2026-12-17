@@ -251,14 +251,9 @@ document.addEventListener(
 const sg = (st) => `<span class="win legend win-${st}" aria-hidden="true"></span>`;
 // Ogni fattore è una riga con il suo segno; la spiegazione si apre toccandola.
 const HELP_FACTORS = [
-  ['neve', 'Neve fresca', `${sg('avvisi')} ${sg('chiusa')}`, `
+  ['neve', 'Neve fresca', sg('avvisi'), `
     <p>La neve appena caduta non è ancora legata al manto sottostante. Il pericolo è massimo durante e subito dopo la nevicata, poi la neve si assesta. Per questo sommiamo la neve di oggi e di ieri per intero e quella di 2 giorni fa per metà.</p>
-    <p>Quanta neve è troppa dipende da come è caduta (SLF). Con vento forte (40 km/h o più) la neve si pressa in lastre su un fondo che non la tiene. Con gran freddo (sotto −7 °C) i primi centimetri restano leggeri e si legano male. Con vento debole e temperature vicine a 0 °C la neve si lega in fretta. Conta solo il vento dei giorni di nevicata.</p>
-    <table class="win-tab"><thead><tr><th>Come è caduta</th><th>${sg('aperta')}</th><th>${sg('avvisi')}</th><th>${sg('chiusa')}</th></tr></thead><tbody>
-      <tr><td>vento forte o gran freddo</td><td>&lt; 10 cm</td><td>10–20</td><td>&gt; 20</td></tr>
-      <tr><td>vento medio (20–40 km/h)</td><td>&lt; 20 cm</td><td>20–30</td><td>&gt; 30</td></tr>
-      <tr><td>vento debole</td><td>&lt; 30 cm</td><td>30–40</td><td>&gt; 40</td></tr>
-    </tbody></table>
+    <p>Da 50 cm in su il giorno prende ${sg('avvisi')} arancione. Sotto i 50 cm nessun segno. Mai ${sg('chiusa')} per la sola neve: le previsioni di neve alta sono quasi sempre più alte di quella che cade davvero.</p>
     <p>Dopo 5 o più giorni secchi la superficie della neve vecchia diventa incoerente e la neve nuova ci si lega male: in quel caso bastano 10 cm per ${sg('avvisi')}.</p>`],
   ['accumuli', 'Vento e accumuli', sg('avvisi'), `
     <p>Il vento toglie la neve soffice dai versanti esposti e la deposita su quelli riparati: dietro le creste, nei canali, nelle conche. Gli accumuli sembrano neve bella ma possono staccarsi al passaggio di uno sciatore.</p>
@@ -281,7 +276,7 @@ const windowHelp = () => `<div class="win-help">
   <div class="help-list">${HELP_FACTORS.map(([id, name, signs, body]) => `<details class="help-item" data-open-key="help|${id}" ${openDays.has(`help|${id}`) ? 'open' : ''}>
     <summary><span class="help-name">${name}</span><span class="help-signs">${signs}</span><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></summary>
     <div class="help-body">${body}</div></details>`).join('')}</div>
-  <p class="muted">Fonti: SLF ("Achtung Lawinen!"), EAWS (problemi valanghivi). Il peso della neve di 2 giorni fa e il rosso da 40 cm con vento debole sono nostre scelte.</p>
+  <p class="muted">Fonti: SLF ("Achtung Lawinen!"), EAWS (problemi valanghivi). Il peso della neve di 2 giorni fa e la soglia di 50 cm sono nostre scelte.</p>
 </div>`;
 
 // Segno di una riga dell'elenco dei pericoli.
