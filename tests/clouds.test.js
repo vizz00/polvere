@@ -33,3 +33,23 @@ test('fascia di nuvola vicina alla quota del posto', () => {
   assert.equal(m.top, 2500);
   assert.equal(cloudNear([{ z: 1500, f: 0 }, { z: 2000, f: 0.1 }], 2000), null);
 });
+
+import { fractionAt, cloudZones, cloudVerdict } from '../js/clouds.js';
+
+test('mare di nuvole sotto il posto: sopra le nuvole', () => {
+  const layers = [{ z: 700, f: 1 }, { z: 1500, f: 1 }, { z: 2000, f: 0.8 }, { z: 3000, f: 0 }, { z: 4200, f: 0 }];
+  assert.ok(fractionAt(layers, 1750) > 0.8);
+  assert.equal(fractionAt(layers, 100), null);
+  assert.equal(cloudVerdict(cloudZones(layers, 2800)), 'sopra');
+});
+
+test('dentro, sotto, libero e in mezzo', () => {
+  const inside = [{ z: 2000, f: 0 }, { z: 2800, f: 1 }, { z: 3500, f: 0 }];
+  assert.equal(cloudVerdict(cloudZones(inside, 2800)), 'dentro');
+  const over = [{ z: 1500, f: 0 }, { z: 2500, f: 0 }, { z: 3300, f: 1 }, { z: 4200, f: 1 }];
+  assert.equal(cloudVerdict(cloudZones(over, 2500)), 'sotto');
+  assert.equal(cloudVerdict(cloudZones([{ z: 1500, f: 0 }, { z: 3500, f: 0 }], 2500)), 'libero');
+  const both = [{ z: 1500, f: 1 }, { z: 2500, f: 0 }, { z: 3500, f: 1 }];
+  assert.equal(cloudVerdict(cloudZones(both, 2500)), 'in mezzo');
+  assert.equal(cloudZones([], 2500), null);
+});

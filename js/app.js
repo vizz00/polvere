@@ -2,8 +2,8 @@ import { PLACES, BANDS, REGIONS, externalLinks, webcamUrl, WEBCAM_ICON } from '.
 import { roseSvg } from './rose.js';
 import { MODELS, rangeText, roundCm, compass, totalRange } from './snow.js';
 import { loadAdviceForecast, loadForecast, loadDetail, loadSlr, loadClouds, cachedForecast, cachedBand, overviewBand } from './forecast.js';
-import { cloudNear } from './clouds.js';
-import { snowBars, lineChart, precipStrip, scrollCharts, setChartWidth, chartHourAt, chartSlotAt } from './charts.js';
+import { cloudNear, cloudZones, cloudVerdict } from './clouds.js';
+import { cloudZonesChart, snowBars, lineChart, precipStrip, scrollCharts, setChartWidth, chartHourAt, chartSlotAt } from './charts.js';
 import { powderDays } from './powder.js';
 import { powderRank } from './rank.js';
 import { loadPrefs, savePrefs } from './storage.js';
@@ -941,7 +941,7 @@ const CHARTS = [
   { id: 'gust', help: "Punte di vento vicino al suolo, più forti del vento medio. Pillola sotto il giorno: raffica massima.", label: 'Raffiche', unit: 'km/h', min: 0, minSpan: 40, bands: true, step: (r) => (r <= 80 ? 10 : 20) },
   { id: 'temp', help: "Temperatura dell'aria alla quota scelta. Pillola sotto il giorno: minima / massima.", label: 'Temperatura', unit: '°C', ref: 0, step: (r) => (r <= 40 ? 5 : 10), tick: (v) => `${v}°` },
   { id: 'cloud', help: "Parte di cielo coperta.", label: 'Nuvole', unit: '%', min: 0, max: 100, step: () => 25, tick: (v) => `${v}%` },
-  { id: 'cloudBase', help: "Fino a che quota arrivano le nuvole (la cima). Riga bianca: quota del posto. Linea sotto la riga: sei sopra le nuvole, quindi sole e visibilità. Linea sopra la riga: sei dentro le nuvole, o stanno sopra di te, fino a quella quota. Dove la linea manca il cielo è libero. Toccando una colonna si legge anche la base. Stima dall'umidità ai livelli in quota dei modelli (uno ogni 500-1000 m): la quota è indicativa.", label: 'Cima nuvole', unit: 'm', custom: true, ref: 'elev', step: (r) => (r <= 3000 ? 500 : 1000), tick: (v) => (v >= 1000 ? `${(v / 1000).toFixed(1).replace('.0', '')}k` : `${v}`) },
+  { id: 'cloudBase', help: "Dove sono le nuvole rispetto alla quota del posto, ogni 3 ore. Tre righe: sopra di te, alla tua quota, sotto di te. Cella bianca = nuvola (più è piena, più l'aria è satura), vuota = cielo libero. Nuvola nella riga di mezzo: sei dentro le nuvole. Nuvola solo nella riga di sotto: sei sopra le nuvole, con sole. Toccando una colonna lo leggi a parole. Stima dall'umidità ai livelli in quota dei modelli (uno ogni 500-1000 m): indicativa.", label: 'Nuvole in quota', unit: 'm', custom: true },
   { id: 'snowLine', help: "Sopra questa quota cade neve, sotto piove.", label: 'Quota neve', unit: 'm', ref: 'elev', step: (r) => (r <= 3000 ? 500 : 1000), tick: (v) => (v >= 1000 ? `${(v / 1000).toFixed(1).replace('.0', '')}k` : `${v}`) },
 ];
 const WIND_BANDS = [
@@ -1075,24 +1075,17 @@ function showChartTip(inner, clientX) {
   ].filter(Boolean);
   showTipHtml(inner, frac, r, d, t, lines);
 }
-// Serie per il grafico "Cima nuvole": cima della fascia di nuvola più vicina al posto, ogni 3 ore.
-function cloudBaseChart(series, clouds, cur, ref, elev) {
-  const byTime = new Map(clouds.times.map((t, i) => [t, clouds.layers[i]]));
-  const base = series.times.map((t) => {
-    const l = byTime.get(t);
-    return l?.length ? cloudNear(l, elev)?.top ?? null : null;
-  });
-  const fake = { times: series.times, byModel: {}, median: { cloudBase: base } };
-  if (!base.some((v) => v != null)) return '<p class="muted">Cielo libero nei prossimi giorni (o dato non disponibile).</p>';
-  return lineChart(fake, { key: 'cloudBase', label: cur.label, ref, step: cur.step, fmt: cur.tick, max: Math.ceil((elev + 2000) / 500) * 500 });
-}
 function cloudTip(t) {
   const g = state.clouds?.data;
   const layers = g?.layers[g.times.indexOf(t)];
-  if (!layers?.length) return '';
-  const m = cloudNear(layers, state.detail.data.elev);
-  const r = (v) => Math.round(v / 100) * 100;
-  return `<b>${m ? `nuvole tra ${r(m.base)} e ${r(m.top)} m` : 'cielo libero'}</b>`;
+  const elev = state.detail.data.elev;
+  const v = cloudVerdict(cloudZones(layers, elev));
+  if (!v) return '';
+  const m = cloudNear(layers, elev);
+  const r = (x) => Math.round(x / 100) * 100;
+  const where = m ? ` <span class="tip-range">nuvole tra ${r(m.base)} e ${r(m.top)} m</span>` : '';
+  const text = { dentro: 'Sei dentro le nuvole', sopra: 'Sei sopra le nuvole', sotto: 'Nuvole sopra di te', 'in mezzo': 'Nuvole sopra e sotto di te', libero: 'Cielo libero' }[v];
+  return `<b>${text}</b>${where}`;
 }
 function showTipHtml(inner, frac, r, d, t, lines) {
   let tip = inner.querySelector('.chart-tip');
@@ -1169,7 +1162,7 @@ function chartBlock(place, band) {
   const elev = d.data.elev;
   const ref = cur.ref === 'elev' ? { value: elev, label: `quota ${elev} m` } : cur.ref === 0 ? { value: 0, label: '0 °C' } : null;
   const clouds = state.clouds?.key === `${place.id}|${band}|${place.elevations[band]}` ? state.clouds.data : null;
-  const chart = cur.id === 'cloudBase' ? (clouds ? cloudBaseChart(series, clouds, cur, ref, elev) : '<p class="loading">Caricamento nuvole in quota…</p>') : cur.id === 'snowTotal' ? snowBars(series, { highlight: hl, color: snowColor }) : lineChart(series, {
+  const chart = cur.id === 'cloudBase' ? (clouds ? cloudZonesChart(series.times, clouds, { elev }) : '<p class="loading">Caricamento nuvole in quota…</p>') : cur.id === 'snowTotal' ? snowBars(series, { highlight: hl, color: snowColor }) : lineChart(series, {
     pill: dayPill(cur.id, series, hl),
     key: cur.id,
     label: cur.label,

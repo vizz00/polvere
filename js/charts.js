@@ -1,3 +1,5 @@
+import { cloudZones } from './clouds.js';
+
 // Grafici SVG del dettaglio posto: una linea spessa con la mediana dei modelli
 // e linee sottili per ogni modello. Nessuna libreria esterna.
 
@@ -300,6 +302,57 @@ export function snowBars(series, opts = {}) {
     refLabel: '',
     plot: `<svg class="chart" viewBox="0 0 ${Wd} ${H}" role="img" aria-label="Neve ogni 3 ore e totale del giorno">${svg}</svg>`,
     axis: `<svg class="chart chart-yax" viewBox="0 0 ${PAD.l} ${H}" aria-hidden="true">${yax}</svg>`,
+  };
+}
+
+/**
+ * Nuvole rispetto al posto: tre righe (sopra di te, alla tua quota, sotto di te), una colonna ogni 3 ore.
+ * Cella bianca = nuvola (più opaca = più satura), vuota = cielo libero. `grid` = { times, layers }.
+ */
+export function cloudZonesChart(times, grid, { elev }) {
+  const H = 244;
+  const n = times.length;
+  const { Wd, plotW } = geometry(times);
+  const byTime = new Map(grid.times.map((t, i) => [t, grid.layers[i]]));
+  const bottom = H - 90;
+  const top = PAD.t;
+  const gap = 6;
+  const rowH = (bottom - top - gap * 2) / 3;
+  const rows = [
+    { key: 'above', label: 'sopra di te', y: top },
+    { key: 'at', label: `alla tua quota · ${elev} m`, y: top + rowH + gap },
+    { key: 'below', label: 'sotto di te', y: top + 2 * (rowH + gap) },
+  ];
+  const x = (i) => PAD.l + (i / Math.max(1, n - 1)) * plotW;
+  const slotW = plotW / Math.max(1, n - 1);
+  let svg = '';
+  for (const r of rows) svg += `<rect class="cz-row${r.key === 'at' ? ' cz-at' : ''}" x="${PAD.l}" y="${r.y}" width="${plotW}" height="${rowH}" rx="4"/>`;
+  svg += dayAxis(times, x, top, bottom + 16, true, bottom);
+  times.forEach((t, i) => {
+    if (i > 0 && t.slice(0, 10) !== times[i - 1].slice(0, 10)) {
+      svg += `<line class="day-sep" x1="${x(i)}" x2="${x(i)}" y1="${top}" y2="${bottom}"/><line class="day-sep" x1="${x(i)}" x2="${x(i)}" y1="${bottom + 20}" y2="${bottom + 44}"/>`;
+    }
+  });
+  let any = false;
+  times.forEach((t, i) => {
+    const z = cloudZones(byTime.get(t), elev);
+    if (!z) return;
+    for (const r of rows) {
+      const f = z[r.key];
+      if (f == null || f < 0.1) continue;
+      any = true;
+      svg += `<rect class="cz-cell" style="fill-opacity:${(0.15 + 0.8 * f).toFixed(2)}" x="${(x(i) - slotW / 2).toFixed(1)}" y="${r.y}" width="${(slotW + 0.5).toFixed(1)}" height="${rowH}"/>`;
+    }
+  });
+  if (!grid.times.length) return '<p class="muted">Dato non disponibile.</p>';
+  for (const r of rows) svg += `<text class="cz-l" x="${PAD.l + 5}" y="${r.y + 13}">${r.label}</text>`;
+  return {
+    width: Wd,
+    height: H,
+    refLabel: '',
+    plot: `<svg class="chart" viewBox="0 0 ${Wd} ${H}" role="img" aria-label="Nuvole sopra, alla quota e sotto il posto">${svg}</svg>`,
+    axis: `<svg class="chart chart-yax" viewBox="0 0 ${PAD.l} ${H}" aria-hidden="true"></svg>`,
+    any,
   };
 }
 

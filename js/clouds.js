@@ -74,3 +74,52 @@ export function cloudNear(layers, elev, min = 0.5) {
   const dist = (m) => (elev >= m.base && elev <= m.top ? 0 : Math.min(Math.abs(elev - m.base), Math.abs(elev - m.top)));
   return merged.sort((a, b) => dist(a) - dist(b))[0];
 }
+
+/** Nuvola (0-1) a quota `z`: interpolata tra i livelli; null fuori dai livelli disponibili. */
+export function fractionAt(layers, z) {
+  if (!layers.length || z < layers[0].z || z > layers[layers.length - 1].z) return null;
+  const j = layers.findIndex((l) => l.z >= z);
+  if (j <= 0) return layers[0].f;
+  const a = layers[j - 1];
+  const b = layers[j];
+  return a.f + ((b.f - a.f) * (z - a.z)) / (b.z - a.z || 1);
+}
+
+export const ZONE_AT = 150; // m intorno alla quota del posto: "alla tua quota"
+export const ZONE_REACH = 1500; // m sopra e sotto considerati
+
+/**
+ * Dove sono le nuvole rispetto al posto: { above, at, below } con la nuvola massima (0-1)
+ * sopra, alla quota e sotto. null se il passo non ha dati.
+ */
+export function cloudZones(layers, elev) {
+  if (!layers?.length) return null;
+  const maxIn = (from, to) => {
+    let m = 0;
+    let seen = false;
+    for (let z = from; z <= to; z += 50) {
+      const f = fractionAt(layers, z);
+      if (f == null) continue;
+      seen = true;
+      m = Math.max(m, f);
+    }
+    return seen ? m : null;
+  };
+  return {
+    above: maxIn(elev + ZONE_AT, elev + ZONE_REACH),
+    at: maxIn(elev - ZONE_AT, elev + ZONE_AT),
+    below: maxIn(Math.max(0, elev - ZONE_REACH), elev - ZONE_AT),
+  };
+}
+
+/** Frase per un passo: dentro, sopra, sotto le nuvole o cielo libero. */
+export function cloudVerdict(z, min = 0.5) {
+  if (!z) return null;
+  if ((z.at ?? 0) >= min) return 'dentro';
+  const above = (z.above ?? 0) >= min;
+  const below = (z.below ?? 0) >= min;
+  if (above && below) return 'in mezzo';
+  if (below) return 'sopra';
+  if (above) return 'sotto';
+  return 'libero';
+}
