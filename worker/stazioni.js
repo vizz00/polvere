@@ -260,6 +260,12 @@ const LOM_MISURE = 'https://www.dati.lombardia.it/resource/647i-nhxk.json';
 // Raggruppa le misure ARPA per stazione. `righe`: [{idsensore, data (ora solare UTC+1), valore, idoperatore}] dalla più recente.
 // Il vento ha due serie: idoperatore 1 = media, 3 = massimo (raffica); la temperatura e la neve solo la media.
 export function lombardiaStazioni(righe) {
+  // Serie della neve al suolo per sensore (ora solare UTC+1 -> millisecondi UTC), per calcolare la neve delle ultime 24 h.
+  const serie24 = {};
+  for (const r of Array.isArray(righe) ? righe : []) {
+    if ((r.stato && r.stato !== 'VA') || r.idoperatore != null && String(r.idoperatore) !== '1') continue;
+    (serie24[r.idsensore] ||= []).push({ ms: Date.parse(`${String(r.data).slice(0, 19)}Z`) - 3600000, hs: num(r.valore) });
+  }
   const last = new Map(); // "sensore/operatore" -> prima riga (la più recente)
   for (const r of Array.isArray(righe) ? righe : []) {
     if (r.stato && r.stato !== 'VA') continue;
@@ -289,6 +295,7 @@ export function lombardiaStazioni(righe) {
       gmax: null,
       dir: d ? num(d.valore) : null,
       snow: neve,
+      s24: sN != null ? neve24(serie24[sN]) : null, // neve caduta nelle ultime 24 h (richiede lo storico delle ore precedenti)
       rain: null,
     });
   }
@@ -300,8 +307,16 @@ async function lombardiaTutte() {
   const da = new Date(Date.now() + 3600000 - 4 * 3600000).toISOString().slice(0, 19); // ultime 4 ore, ora solare
   const q = `${LOM_MISURE}?$where=${encodeURIComponent(`idsensore in(${ids.map((i) => `'${i}'`).join(',')}) AND data>'${da}'`)}&$order=${encodeURIComponent('data DESC')}&$limit=30000`;
   try {
-    const r = await fetch(q, { cf: { cacheTtl: 120, cacheEverything: true } });
-    return r.ok ? lombardiaStazioni(await r.json()) : [];
+    // Seconda richiesta, solo sensori della neve, ultime 26 ore: serve per la neve caduta nelle ultime 24 h.
+    const neveIds = LOM.map((x) => x[8]).filter((x) => x != null);
+    const da26 = new Date(Date.now() + 3600000 - 26 * 3600000).toISOString().slice(0, 19);
+    const q2 = `${LOM_MISURE}?$where=${encodeURIComponent(`idsensore in(${neveIds.map((i) => `'${i}'`).join(',')}) AND data>'${da26}'`)}&$order=${encodeURIComponent('data DESC')}&$limit=30000`;
+    const [r, r2] = await Promise.all([fetch(q, { cf: { cacheTtl: 120, cacheEverything: true } }), fetch(q2, { cf: { cacheTtl: 300, cacheEverything: true } }).catch(() => null)]);
+    if (!r.ok) return [];
+    const righe = await r.json();
+    const storico = r2 && r2.ok ? await r2.json().catch(() => []) : [];
+    const visti = new Set(righe.map((y) => `${y.idsensore}|${y.data}|${y.idoperatore}`));
+    return lombardiaStazioni([...righe, ...storico.filter((x) => !visti.has(`${x.idsensore}|${x.data}|${x.idoperatore}`))]);
   } catch {
     return [];
   }
