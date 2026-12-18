@@ -110,6 +110,26 @@ const SLF2 = [
   ['JUL2', 'Vairana', 2426, 46.4785, 9.6923],
 ];
 
+// Neve caduta nelle ultime 24 ore, stimata dalla neve al suolo (HS): somma degli aumenti tra una lettura e la successiva
+// (a passi di circa 3 ore, così assestamento e rumore del sensore non gonfiano il totale; aumenti sotto 1 cm ignorati).
+// `punti`: [{ ms: istante in millisecondi, hs: cm }]. Restituisce cm interi, oppure null se i dati non coprono quasi 24 ore.
+export function neve24(punti, passoMs = 3 * 3600000) {
+  const v = (Array.isArray(punti) ? punti : []).filter((p) => Number.isFinite(p.ms) && Number.isFinite(p.hs)).sort((a, b) => a.ms - b.ms);
+  if (v.length < 2) return null;
+  const fine = v[v.length - 1].ms;
+  const w = v.filter((p) => p.ms >= fine - 24 * 3600000);
+  if (w.length < 2 || fine - w[0].ms < 20 * 3600000) return null;
+  let tot = 0;
+  let prev = w[0];
+  for (const p of w.slice(1)) {
+    if (p.ms - prev.ms < passoMs - 600000 && p !== w[w.length - 1]) continue;
+    const d = p.hs - prev.hs;
+    if (d >= 1) tot += d;
+    prev = p;
+  }
+  return Math.round(tot);
+}
+
 // Ultima misura di una stazione SLF (valori ogni 30 minuti; vento in m/s, qui in km/h).
 export function slfStazione([code, nome, alt, lat, lon], righe) {
   const r = Array.isArray(righe) ? righe[righe.length - 1] : null;
@@ -128,6 +148,7 @@ export function slfStazione([code, nome, alt, lat, lon], righe) {
     gmax: null,
     dir: num(r.DW_30MIN_MEAN),
     snow: num(r.HS),
+    s24: neve24(righe.map((x) => ({ ms: Date.parse(x.measure_date), hs: num(x.HS) }))), // neve caduta nelle ultime 24 h
     rain: null,
   };
 }
@@ -178,6 +199,14 @@ export function smnStazione([code, nome, alt, lat, lon], csv) {
     gmax: null,
     dir: g('dkl010z0'),
     snow: g('htoauts0'),
+    s24: neve24(
+      righe.slice(1).map((riga) => {
+        const c = riga.split(';');
+        const mm = /^(\d\d)\.(\d\d)\.(\d{4}) (\d\d):(\d\d)$/.exec(c[h.indexOf('reference_timestamp')] || '');
+        const i = h.indexOf('htoauts0');
+        return { ms: mm ? Date.UTC(+mm[3], +mm[2] - 1, +mm[1], +mm[4], +mm[5]) : NaN, hs: i < 0 || c[i] === '' ? NaN : num(c[i]) };
+      }),
+    ),
     rain: null,
   };
 }
@@ -231,6 +260,12 @@ const LOM_MISURE = 'https://www.dati.lombardia.it/resource/647i-nhxk.json';
 // Raggruppa le misure ARPA per stazione. `righe`: [{idsensore, data (ora solare UTC+1), valore, idoperatore}] dalla più recente.
 // Il vento ha due serie: idoperatore 1 = media, 3 = massimo (raffica); la temperatura e la neve solo la media.
 export function lombardiaStazioni(righe) {
+  // Serie della neve al suolo per sensore (ora solare UTC+1 -> millisecondi UTC), per calcolare la neve delle ultime 24 h.
+  const serie24 = {};
+  for (const r of Array.isArray(righe) ? righe : []) {
+    if ((r.stato && r.stato !== 'VA') || r.idoperatore != null && String(r.idoperatore) !== '1') continue;
+    (serie24[r.idsensore] ||= []).push({ ms: Date.parse(`${String(r.data).slice(0, 19)}Z`) - 3600000, hs: num(r.valore) });
+  }
   const last = new Map(); // "sensore/operatore" -> prima riga (la più recente)
   for (const r of Array.isArray(righe) ? righe : []) {
     if (r.stato && r.stato !== 'VA') continue;
@@ -260,6 +295,7 @@ export function lombardiaStazioni(righe) {
       gmax: null,
       dir: d ? num(d.valore) : null,
       snow: neve,
+      s24: sN != null ? neve24(serie24[sN]) : null, // neve caduta nelle ultime 24 h (richiede lo storico delle ore precedenti)
       rain: null,
     });
   }
@@ -271,8 +307,16 @@ async function lombardiaTutte() {
   const da = new Date(Date.now() + 3600000 - 4 * 3600000).toISOString().slice(0, 19); // ultime 4 ore, ora solare
   const q = `${LOM_MISURE}?$where=${encodeURIComponent(`idsensore in(${ids.map((i) => `'${i}'`).join(',')}) AND data>'${da}'`)}&$order=${encodeURIComponent('data DESC')}&$limit=30000`;
   try {
-    const r = await fetch(q, { cf: { cacheTtl: 120, cacheEverything: true } });
-    return r.ok ? lombardiaStazioni(await r.json()) : [];
+    // Seconda richiesta, solo sensori della neve, ultime 26 ore: serve per la neve caduta nelle ultime 24 h.
+    const neveIds = LOM.map((x) => x[8]).filter((x) => x != null);
+    const da26 = new Date(Date.now() + 3600000 - 26 * 3600000).toISOString().slice(0, 19);
+    const q2 = `${LOM_MISURE}?$where=${encodeURIComponent(`idsensore in(${neveIds.map((i) => `'${i}'`).join(',')}) AND data>'${da26}'`)}&$order=${encodeURIComponent('data DESC')}&$limit=30000`;
+    const [r, r2] = await Promise.all([fetch(q, { cf: { cacheTtl: 120, cacheEverything: true } }), fetch(q2, { cf: { cacheTtl: 300, cacheEverything: true } }).catch(() => null)]);
+    if (!r.ok) return [];
+    const righe = await r.json();
+    const storico = r2 && r2.ok ? await r2.json().catch(() => []) : [];
+    const visti = new Set(righe.map((y) => `${y.idsensore}|${y.data}|${y.idoperatore}`));
+    return lombardiaStazioni([...righe, ...storico.filter((x) => !visti.has(`${x.idsensore}|${x.data}|${x.idoperatore}`))]);
   } catch {
     return [];
   }

@@ -876,3 +876,23 @@ h1, h2, h3, .page-title, .summary-main, .total-num, .place-head .ss-cell b, .dl 
 .chart .cz-l { paint-order: stroke; stroke: #0d1a3d; stroke-width: 3px; stroke-linejoin: round; opacity: 1; }
 .chart .cc-cell { fill: #8fb0ff; fill-opacity: .8; }
 .chart .cc-ref { stroke: #fff; stroke-width: 2.4; }
+
+/* Sezione "Ultime 24 h" nella pagina del posto: misurata, modelli, fondo. */
+.detail-card .sc-wide { grid-template-columns: 1fr; }
+.last24 { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 10px 12px 8px; margin-bottom: 14px; }
+.last24 > summary { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 44px; cursor: pointer; list-style: none; }
+.last24 > summary::-webkit-details-marker { display: none; }
+.last24 > summary .st-title { margin: 0; }
+.last24 .chev { flex: none; width: 22px; height: 22px; color: var(--muted); transition: transform .2s; }
+.last24[open] .chev { transform: rotate(180deg); }
+.l24-foot { display: flex; align-items: center; gap: 6px; margin: 4px 0 0; color: var(--muted); font-size: 12px; border-top: 1px solid var(--line); padding-top: 4px; }
+@media (prefers-reduced-motion: reduce) { .last24 .chev { transition: none; } }
+.l24-row { display: grid; grid-template-columns: 92px 74px 1fr; align-items: baseline; gap: 8px; padding: 7px 0; border-top: 1px solid var(--line); }
+.l24-row:first-of-type { border-top: 0; }
+.l24-k { display: flex; align-items: center; gap: 6px; color: var(--muted); font-size: 13px; }
+.l24-k svg { width: 14px; height: 14px; flex: none; }
+.l24-v { font-size: 22px; font-weight: 800; line-height: 1.1; text-align: right; }
+.l24-v small { font-size: 12px; font-weight: 600; color: var(--muted); margin-left: 2px; }
+.l24-s { color: var(--muted); font-size: 12px; min-width: 0; }
+.l24-main .l24-v b { color: #9fb6ff; font-size: 28px; }
+.l24-none .l24-v { color: var(--muted); }
