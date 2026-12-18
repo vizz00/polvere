@@ -101,3 +101,11 @@ test('snowFall24: stazione vicina a quota simile con s24', () => {
   assert.equal(r.cm, 12);
   assert.equal(snowFall24(p, [mk("b", 3300, 45.93, 7.7, 30)], 2300, now), null);
 });
+
+test('nearStations: a Cervinia non entra la stazione di Zermatt (altro Paese, altra valle)', () => {
+  const zer = { id: 'slf-ZER4', n: 'Stafelalp (SLF)', alt: 2408, lat: 45.998, lon: 7.7024, ts: new Date(NOW).toISOString() };
+  const it = { id: 'a', n: 'Plan Maison', alt: 2600, lat: 45.94, lon: 7.66, ts: '2026-12-09 17:50:00' };
+  const names = nearStations({ ...cervinia, region: 'IT-23' }, [zer, it], NOW).map((s) => s.id);
+  assert.deepEqual(names, ['a']);
+  assert.equal(nearStations({ ...cervinia, region: 'CH' }, [zer], NOW).length, 1);
+});

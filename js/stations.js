@@ -12,6 +12,14 @@ export function distKm(a, b) {
   return 12742 * Math.asin(Math.sqrt(h));
 }
 
+// Un posto e una stazione di due Paesi diversi stanno quasi sempre in valli diverse (Cervinia / Zermatt): oltre 4 km non vanno abbinati.
+const stCountry = (s) => (/^(slf|smn)-/.test(String(s.id)) ? 'CH' : 'IT');
+export function sameSide(place, s, km) {
+  const r = String(place.region || '');
+  if (!r) return true;
+  return (r.startsWith('IT') ? 'IT' : 'CH') === stCountry(s) || km <= 4;
+}
+
 export async function loadStations() {
   const url = STATIONS_URL || SAMPLE_URL;
   if (!url) throw new Error('stazioni: indirizzo mancante');
@@ -34,7 +42,7 @@ export function nearStations(place, stations, now = Date.now()) {
   const fresh = (s) => { const m = minutesAgo(s.ts, now); return m != null && m <= 360; };
   const near = stations
     .map((s) => ({ ...s, km: distKm(place, s) }))
-    .filter((s) => s.km <= MAX_KM && s.alt >= 1800 && fresh(s));
+    .filter((s) => s.km <= MAX_KM && s.alt >= 1800 && fresh(s) && sameSide(place, s, s.km));
   const high = [...near].sort((a, b) => b.alt - a.alt).slice(0, 3);
   const withSnow = near.filter((s) => s.snow != null && !high.includes(s)).sort((a, b) => a.km - b.km)[0];
   // In elenco dalla più bassa alla più alta.
@@ -46,7 +54,7 @@ export function snowDepth(place, stations, elev, now = Date.now()) {
   const c = stations
     .filter((s) => s.snow != null && minutesAgo(s.ts, now) != null && minutesAgo(s.ts, now) <= 360)
     .map((s) => ({ s, km: distKm(place, s) }))
-    .filter((x) => x.km <= MAX_KM && Math.abs(x.s.alt - elev) <= 250) // la neve cambia molto con la quota: stazione a quota simile
+    .filter((x) => x.km <= MAX_KM && sameSide(place, x.s, x.km) && Math.abs(x.s.alt - elev) <= 250) // la neve cambia molto con la quota: stazione a quota simile
     .sort((a, b) => Math.abs(a.s.alt - elev) + a.km * 50 - (Math.abs(b.s.alt - elev) + b.km * 50))[0];
   return c ? { cm: Math.max(0, Math.round(c.s.snow)), name: c.s.n, alt: Math.round(c.s.alt), km: c.km } : null;
 }
@@ -56,7 +64,7 @@ export function snowFall24(place, stations, elev, now = Date.now()) {
   const c = stations
     .filter((s) => s.s24 != null && minutesAgo(s.ts, now) != null && minutesAgo(s.ts, now) <= 360)
     .map((s) => ({ s, km: distKm(place, s) }))
-    .filter((x) => x.km <= MAX_KM && Math.abs(x.s.alt - elev) <= 400)
+    .filter((x) => x.km <= MAX_KM && sameSide(place, x.s, x.km) && Math.abs(x.s.alt - elev) <= 400)
     .sort((a, b) => Math.abs(a.s.alt - elev) + a.km * 50 - (Math.abs(b.s.alt - elev) + b.km * 50))[0];
   return c ? { cm: Math.max(0, Math.round(c.s.s24)), name: c.s.n, alt: Math.round(c.s.alt), km: c.km } : null;
 }
