@@ -82,3 +82,22 @@ test('lombardiaStazioni: media e raffica, m/s -> km/h, ora solare -> UTC', () =>
   assert.equal(r.ts, '2026-12-10T05:20:00.000Z');
   assert.equal(lombardiaStazioni([]).length, 0);
 });
+
+import { neve24 } from '../worker/stazioni.js';
+import { snowFall24 } from '../js/stations.js';
+test('neve24: somma gli aumenti a passi di 3 ore, ignora l\'assestamento, null senza copertura', () => {
+  const H = 3600000, t0 = Date.UTC(2026, 11, 17, 12);
+  const pts = (hs) => hs.map((v, i) => ({ ms: t0 + i * H, hs: v }));
+  const base = [50, 50, 50, 52, 55, 58, 60, 60, 59, 58, 58, 58, 58, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57];
+  assert.equal(neve24(pts(base)), 10); // 50->60 su passi di 3 h, poi solo calo
+  assert.equal(neve24(pts([40, 41, 42])), null); // copre solo 2 ore
+  assert.equal(neve24([]), null);
+});
+test('snowFall24: stazione vicina a quota simile con s24', () => {
+  const now = Date.UTC(2026, 11, 18, 12);
+  const p = { lat: 45.936, lon: 7.631 };
+  const mk = (n, alt, lat, lon, s24) => ({ id: n, n, alt, lat, lon, ts: new Date(now - 600000).toISOString(), s24 });
+  const r = snowFall24(p, [mk('a', 2600, 45.94, 7.66, 12), mk('b', 3300, 45.93, 7.7, 30), mk("c", 2100, 45.2, 7.0, 99)], 2300, now);
+  assert.equal(r.cm, 12);
+  assert.equal(snowFall24(p, [mk("b", 3300, 45.93, 7.7, 30)], 2300, now), null);
+});

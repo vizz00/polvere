@@ -19,7 +19,7 @@ import { buildAdvice, dayLabel, advicePlaces, stationBase } from './advice.js';
 import { PRESETS } from './presets.js';
 import { slug, pointFromParams } from './geo.js';
 import { savePlace } from './myplaces.js';
-import { loadStations, nearStations, minutesAgo, agoText, snowDepth } from './stations.js';
+import { loadStations, nearStations, minutesAgo, agoText, snowDepth, snowFall24 } from './stations.js';
 import { exportLink, readCode, mergeImport, transferPage } from './transfer.js';
 
 const app = document.getElementById('app');
@@ -42,7 +42,7 @@ const state = {
   loading: false,
   aval: null, // bollettini valanghe di oggi/domani
   avalArchive: null, // { day, data } quando si guarda un giorno passato
-  info: { chart: false, powder: false, window: false }, // spiegazioni aperte con il tasto ⓘ
+  info: { chart: false, powder: false, window: false, last24: false }, // spiegazioni aperte con il tasto ⓘ
   menu: false, // menù ⋯ della pagina del posto
   reorder: false, // riordino manuale dei preferiti aperto
   stations: null, // stazioni in tempo reale { data, error, loading, at }
@@ -738,12 +738,12 @@ function snowCard(place, { detail = false } = {}) {
     .join('');
   return `<article class="place${detail ? '' : ' compact'}" data-place="${place.id}">
     ${placeHead(place, band)}
-    <div class="sc">
-      <div class="sc-left">
-        <div class="sc-last">
+    <div class="sc${detail ? ' sc-wide' : ''}">
+      <div class="sc-left"${detail ? ' hidden' : ''}>
+        ${detail ? '' : `<div class="sc-last">
           <span class="sc-k">Ultime 24 h</span>
           <span class="sc-big">${cmText(s.last24)}<small>cm</small></span>
-        </div>${baseTile(place, band)}
+        </div>${baseTile(place, band)}`}
       </div>
       <div class="sc-next">
         <div class="sc-tot">
@@ -984,6 +984,28 @@ const stationName = (n) => {
   return t.includes(',') ? t.replace(/^[^,]+,\s*(loc\.|fraz\.)?\s*/i, '') : t;
 };
 const fmtN = (v) => (v == null ? '–' : String(Math.round(v)));
+
+// Sezione "Ultime 24 h": neve caduta davvero (aumento della neve al suolo misurato dalla stazione vicina),
+// stima dei modelli e neve al suolo, sempre con la fonte accanto.
+function last24Block(place, band, s) {
+  const stt = state.stations;
+  const elev = place.elevations[band];
+  const data = stt?.data && !stt.data.example ? stt.data.stations : null;
+  const fall = data ? snowFall24(place, data, elev) : null;
+  const base = data ? snowDepth(place, data, elev) : null;
+  const wait = !stt || stt.loading;
+  const row = (icon, label, val, sub, cls = '') =>
+    `<div class="l24-row ${cls}"><span class="l24-k"><svg viewBox="0 0 24 24" aria-hidden="true">${icon}</svg>${label}</span><span class="l24-v">${val == null ? '–' : `<b>${val}</b><small>cm</small>`}</span><span class="l24-s">${sub}</span></div>`;
+  const src = (x) => `${esc(stationName(x.name))} · ${x.alt} m · ${Math.round(x.km)} km`;
+  const noStation = wait ? 'cerco una stazione…' : 'nessuna stazione vicina';
+  return `<section class="last24">
+    <div class="l24-head"><h2 class="st-title">Ultime 24 h</h2>${infoBtn('last24')}</div>
+    ${state.info.last24 ? `<p class="info-text">Misurata: aumento della neve al suolo registrato dalla stazione più vicina a quota simile, sommando i rialzi a passi di 3 ore (l'assestamento non conta, quindi è una stima per difetto se nevica poco o piove). Modelli: neve stimata dalla pioggia e dalla temperatura delle ultime 24 ore, mediana tra i modelli. Fondo: neve al suolo adesso. Se misura e modelli differiscono molto, fidati della misura.</p>` : ''}
+    ${row(ICON.snow, 'Misurata', fall ? fall.cm : null, fall ? src(fall) : noStation, fall ? 'l24-main' : 'l24-none')}
+    ${row('<path d="M4 18l5-6 4 3 7-9" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>', 'Modelli', s.last24 == null ? null : cmText(s.last24), 'stima')}
+    ${row('<path d="M3 20h18M6 20v-6M10 20v-9M14 20v-6M18 20v-4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>', 'Fondo', base && base.cm > 0 ? base.cm : null, base && base.cm > 0 ? src(base) : noStation)}
+  </section>`;
+}
 
 // Riquadro "Adesso in quota": vento, raffica, temperatura e neve misurati dalle stazioni vicine.
 function stationsBlock(place) {
@@ -1227,6 +1249,7 @@ function renderDetail(id, params) {
     ${place.single ? `<p class="place-sub">Quota ${place.elevations.valle} m</p>` : ''}
     ${place.single ? '' : `<div class="toolbar">${bandSwitch(place)}</div>`}
     <div class="detail-card">${card.replace(/<header[\s\S]*?<\/header>/, '').replace(/<footer[\s\S]*<\/footer>/, '')}</div>
+    ${s ? last24Block(place, band, s) : ''}
     ${stationsBlock(place)}
     ${chartBlock(place, band)}
     ${avalPlaceBlock(place, state.aval, { heading: 'Bollettino valanghe' })}

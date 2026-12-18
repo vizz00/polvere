@@ -110,6 +110,26 @@ const SLF2 = [
   ['JUL2', 'Vairana', 2426, 46.4785, 9.6923],
 ];
 
+// Neve caduta nelle ultime 24 ore, stimata dalla neve al suolo (HS): somma degli aumenti tra una lettura e la successiva
+// (a passi di circa 3 ore, così assestamento e rumore del sensore non gonfiano il totale; aumenti sotto 1 cm ignorati).
+// `punti`: [{ ms: istante in millisecondi, hs: cm }]. Restituisce cm interi, oppure null se i dati non coprono quasi 24 ore.
+export function neve24(punti, passoMs = 3 * 3600000) {
+  const v = (Array.isArray(punti) ? punti : []).filter((p) => Number.isFinite(p.ms) && Number.isFinite(p.hs)).sort((a, b) => a.ms - b.ms);
+  if (v.length < 2) return null;
+  const fine = v[v.length - 1].ms;
+  const w = v.filter((p) => p.ms >= fine - 24 * 3600000);
+  if (w.length < 2 || fine - w[0].ms < 20 * 3600000) return null;
+  let tot = 0;
+  let prev = w[0];
+  for (const p of w.slice(1)) {
+    if (p.ms - prev.ms < passoMs - 600000 && p !== w[w.length - 1]) continue;
+    const d = p.hs - prev.hs;
+    if (d >= 1) tot += d;
+    prev = p;
+  }
+  return Math.round(tot);
+}
+
 // Ultima misura di una stazione SLF (valori ogni 30 minuti; vento in m/s, qui in km/h).
 export function slfStazione([code, nome, alt, lat, lon], righe) {
   const r = Array.isArray(righe) ? righe[righe.length - 1] : null;
@@ -128,6 +148,7 @@ export function slfStazione([code, nome, alt, lat, lon], righe) {
     gmax: null,
     dir: num(r.DW_30MIN_MEAN),
     snow: num(r.HS),
+    s24: neve24(righe.map((x) => ({ ms: Date.parse(x.measure_date), hs: num(x.HS) }))), // neve caduta nelle ultime 24 h
     rain: null,
   };
 }
@@ -178,6 +199,14 @@ export function smnStazione([code, nome, alt, lat, lon], csv) {
     gmax: null,
     dir: g('dkl010z0'),
     snow: g('htoauts0'),
+    s24: neve24(
+      righe.slice(1).map((riga) => {
+        const c = riga.split(';');
+        const mm = /^(\d\d)\.(\d\d)\.(\d{4}) (\d\d):(\d\d)$/.exec(c[h.indexOf('reference_timestamp')] || '');
+        const i = h.indexOf('htoauts0');
+        return { ms: mm ? Date.UTC(+mm[3], +mm[2] - 1, +mm[1], +mm[4], +mm[5]) : NaN, hs: i < 0 || c[i] === '' ? NaN : num(c[i]) };
+      }),
+    ),
     rain: null,
   };
 }
