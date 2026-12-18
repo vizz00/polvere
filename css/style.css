@@ -880,8 +880,13 @@ h1, h2, h3, .page-title, .summary-main, .total-num, .place-head .ss-cell b, .dl 
 /* Sezione "Ultime 24 h" nella pagina del posto: misurata, modelli, fondo. */
 .detail-card .sc-wide { grid-template-columns: 1fr; }
 .last24 { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 10px 12px 8px; margin-bottom: 14px; }
-.l24-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 4px; }
-.l24-head .st-title { margin: 0; }
+.last24 > summary { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 44px; cursor: pointer; list-style: none; }
+.last24 > summary::-webkit-details-marker { display: none; }
+.last24 > summary .st-title { margin: 0; }
+.last24 .chev { flex: none; width: 22px; height: 22px; color: var(--muted); transition: transform .2s; }
+.last24[open] .chev { transform: rotate(180deg); }
+.l24-foot { display: flex; align-items: center; gap: 6px; margin: 4px 0 0; color: var(--muted); font-size: 12px; border-top: 1px solid var(--line); padding-top: 4px; }
+@media (prefers-reduced-motion: reduce) { .last24 .chev { transition: none; } }
 .l24-row { display: grid; grid-template-columns: 92px 74px 1fr; align-items: baseline; gap: 8px; padding: 7px 0; border-top: 1px solid var(--line); }
 .l24-row:first-of-type { border-top: 0; }
 .l24-k { display: flex; align-items: center; gap: 6px; color: var(--muted); font-size: 13px; }

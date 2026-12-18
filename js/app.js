@@ -219,6 +219,13 @@ document.addEventListener(
   'toggle',
   (e) => {
     // Sezione Prossimi 3 giorni aperta o chiusa: si ricorda (senza ridisegnare la pagina).
+    if (e.target.matches?.('[data-last24]')) {
+      if (state.prefs.last24Open !== e.target.open) {
+        state.prefs = { ...state.prefs, last24Open: e.target.open };
+        savePrefs(state.prefs);
+      }
+      return;
+    }
     if (e.target.matches?.('[data-stations]')) {
       if (state.prefs.stationsOpen !== e.target.open) {
         state.prefs = { ...state.prefs, stationsOpen: e.target.open };
@@ -998,13 +1005,15 @@ function last24Block(place, band, s) {
     `<div class="l24-row ${cls}"><span class="l24-k"><svg viewBox="0 0 24 24" aria-hidden="true">${icon}</svg>${label}</span><span class="l24-v">${val == null ? '–' : `<b>${val}</b><small>cm</small>`}</span><span class="l24-s">${sub}</span></div>`;
   const src = (x) => `${esc(stationName(x.name))} · ${x.alt} m · ${Math.round(x.km)} km`;
   const noStation = wait ? 'cerco una stazione…' : 'nessuna stazione vicina';
-  return `<section class="last24">
-    <div class="l24-head"><h2 class="st-title">Ultime 24 h</h2>${infoBtn('last24')}</div>
+  return `<details class="last24" data-last24 ${state.prefs.last24Open === false ? '' : 'open'}>
+    <summary><h2 class="st-title">Ultime 24 h</h2>
+      <svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></summary>
+    <p class="l24-foot"><span>Come si calcola</span>${infoBtn('last24')}</p>
     ${state.info.last24 ? `<p class="info-text">Misurata: aumento della neve al suolo registrato dalla stazione più vicina a quota simile, sommando i rialzi a passi di 3 ore (l'assestamento non conta, quindi è una stima per difetto se nevica poco o piove). Modelli: neve stimata dalla pioggia e dalla temperatura delle ultime 24 ore, mediana tra i modelli. Fondo: neve al suolo adesso. Se misura e modelli differiscono molto, fidati della misura.</p>` : ''}
     ${row(ICON.snow, 'Misurata', fall ? fall.cm : null, fall ? src(fall) : noStation, fall ? 'l24-main' : 'l24-none')}
     ${row('<path d="M4 18l5-6 4 3 7-9" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>', 'Modelli', s.last24 == null ? null : cmText(s.last24), 'stima')}
     ${row('<path d="M3 20h18M6 20v-6M10 20v-9M14 20v-6M18 20v-4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>', 'Fondo', base && base.cm > 0 ? base.cm : null, base && base.cm > 0 ? src(base) : noStation)}
-  </section>`;
+  </details>`;
 }
 
 // Riquadro "Adesso in quota": vento, raffica, temperatura e neve misurati dalle stazioni vicine.
