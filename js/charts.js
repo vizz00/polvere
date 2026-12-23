@@ -3,20 +3,22 @@ import { fractionAt } from './clouds.js';
 // Grafici SVG del dettaglio posto: una linea spessa con la mediana dei modelli
 // e linee sottili per ogni modello. Nessuna libreria esterna.
 
-// Larghezza di una "pagina" visibile e giorni che ci stanno: sul telefono 400 e 2 giorni,
+// Larghezza di una "pagina" visibile e giorni che ci stanno: sul telefono 2 giorni (1 unità = 1 pixel),
 // su schermi larghi la pagina si allarga e mostra 5 giorni. Gli altri si vedono scorrendo di lato.
 let W = 400;
+let WIDE = false;
 let PAGE_DAYS = 2;
 const PAD = { l: 38, r: 8, t: 10, b: 34 };
 
 /** Adatta i grafici alla larghezza disponibile (in pixel). Restituisce true se è cambiato qualcosa. */
 export function setChartWidth(px) {
   const wide = px >= 700;
-  // Su computer: 1 unità del disegno = 1,3 pixel, così scritte e linee restano di misura giusta.
-  const w = wide ? Math.round(px / 1.3) : 400;
+  // Su computer: 1 unità del disegno = 1,15 pixel, così scritte e linee restano di misura giusta.
+  const w = wide ? Math.round(px / 1.15) : Math.round(Math.min(px, 640));
   const days = wide ? 5 : 2;
   if (w === W && days === PAGE_DAYS) return false;
   W = w;
+  WIDE = wide;
   PAGE_DAYS = days;
   return true;
 }
@@ -78,13 +80,16 @@ function dayAxis(times, x, top, bottom, labels = true, lineBottom = bottom) {
     // Ore scritte ogni 3 (3, 6, 9…), righe leggere solo alle 6, 12 e 18.
     if (Number(hh) % 3 === 0) {
       if (hh === '06' || hh === '12' || hh === '18') out += `<line class="grid-hour" x1="${x(i)}" x2="${x(i)}" y1="${top}" y2="${lineBottom}"/>`;
-      if (labels) out += `<text class="ax-hour" x="${x(i)}" y="${bottom - 3}" text-anchor="middle">${Number(hh)}</text>`;
+      if (labels && i > 0) out += `<text class="ax-hour" x="${x(i)}" y="${bottom - 3}" text-anchor="middle">${Number(hh)}</text>`;
     }
-    if (labels && hh === '12') {
+    // Data sotto il centro del giorno; oggi, se manca il mezzogiorno, sotto le ore rimaste.
+    const day = t.slice(0, 10);
+    const noNoon = i === 0 && hh > '12';
+    const rest = noNoon ? times.filter((q) => q.startsWith(day)).length : 0;
+    if (labels && (hh === '12' || rest >= 2)) {
       const d = new Date(`${t.slice(0, 10)}T12:00:00`);
       const we = d.getDay() === 0 || d.getDay() === 6;
-      out += `<text class="ax-day${we ? ' we' : ''}" x="${x(i)}" y="${bottom + 14}" text-anchor="middle">${WEEK[d.getDay()]}</text>`;
-      out += `<text class="ax-num${we ? ' we' : ''}" x="${x(i)}" y="${bottom + 28}" text-anchor="middle">${d.getDate()}</text>`;
+      out += `<text class="ax-day${we ? ' we' : ''}" x="${rest ? x(rest / 2) : x(i)}" y="${bottom + 18}" text-anchor="middle">${WEEK[d.getDay()]} ${d.getDate()}</text>`;
     }
   });
   return out;
@@ -95,7 +100,7 @@ function dayAxis(times, x, top, bottom, labels = true, lineBottom = bottom) {
  * opts: { key, unit, min, max, ref: {value, label}, bands: [{from,to,label,cls}], arrows: [deg], highlight, labels }
  */
 export function lineChart(series, opts) {
-  const H = 244;
+  const H = 232;
   const { times, byModel, median } = series;
   const n = times.length;
   const ids = Object.keys(byModel);
@@ -117,7 +122,7 @@ export function lineChart(series, opts) {
   lo = opts.min ?? Math.floor(lo / st) * st;
   hi = Math.ceil(hi / st) * st;
   if (hi === lo) hi = lo + st;
-  const bottom = H - 90;
+  const bottom = H - 78;
   const top = opts.arrows ? PAD.t + 14 : PAD.t; // spazio per le frecce del vento sopra il grafico
   const { Wd, plotW, pageW } = geometry(times);
   const x = (i) => PAD.l + (i / Math.max(1, n - 1)) * plotW;
@@ -157,7 +162,7 @@ export function lineChart(series, opts) {
   dayList.forEach((g, k) => {
     if (k === 0) return;
     const xx = x(g.idx[0]);
-    svg += `<line class="day-sep" x1="${xx}" x2="${xx}" y1="${top}" y2="${bottom}"/><line class="day-sep" x1="${xx}" x2="${xx}" y1="${bottom + 20}" y2="${bottom + 44}"/>`;
+    svg += `<line class="day-sep" x1="${xx}" x2="${xx}" y1="${top}" y2="${bottom}"/><line class="day-sep" x1="${xx}" x2="${xx}" y1="${bottom + 20}" y2="${bottom + 36}"/>`;
   });
   if (opts.ref) {
     svg += `<line class="ref" x1="${PAD.l}" x2="${Wd - PAD.r}" y1="${y(opts.ref.value)}" y2="${y(opts.ref.value)}"/>`;
@@ -210,9 +215,9 @@ export function lineChart(series, opts) {
       const w = r.text.length * 6.8 + 14 + aw;
       const cx = Math.max(cx0, PAD.l + w / 2);
       const fg = r.dark ? '#0a1530' : '#fff';
-      svg += `<rect class="pill" style="fill:${r.color}" x="${cx - w / 2}" y="${bottom + 54}" width="${w}" height="20" rx="10"/>`;
-      if (r.dir != null) svg += `<g transform="translate(${cx - w / 2 + 14},${bottom + 64}) rotate(${r.dir + 180})"><path d="M0,-5 L3.5,3 L0,1 L-3.5,3 Z" style="fill:${fg}"/></g>`;
-      svg += `<text class="pill-t" style="fill:${fg}" x="${cx + aw / 2}" y="${bottom + 68}" text-anchor="middle">${esc(r.text)}</text>`;
+      svg += `<rect class="pill" style="fill:${r.color}" x="${cx - w / 2}" y="${bottom + 42}" width="${w}" height="20" rx="10"/>`;
+      if (r.dir != null) svg += `<g transform="translate(${cx - w / 2 + 14},${bottom + 52}) rotate(${r.dir + 180})"><path d="M0,-5 L3.5,3 L0,1 L-3.5,3 Z" style="fill:${fg}"/></g>`;
+      svg += `<text class="pill-t" style="fill:${fg}" x="${cx + aw / 2}" y="${bottom + 56}" text-anchor="middle">${esc(r.text)}</text>`;
     }
   }
   if (opts.arrows) {
@@ -239,7 +244,7 @@ export function lineChart(series, opts) {
  * barra chiara dietro = il modello più nevoso.
  */
 export function snowBars(series, opts = {}) {
-  const H = 244;
+  const H = 232;
   const { times, byModel, median } = series;
   const n = times.length;
   const src = opts.highlight && byModel[opts.highlight] ? byModel[opts.highlight] : median;
@@ -254,7 +259,7 @@ export function snowBars(series, opts = {}) {
   let top = Math.max(4, maxV * 1.15);
   const st = top <= 8 ? 2 : top <= 20 ? 5 : top <= 40 ? 10 : 20;
   top = Math.ceil(top / st) * st;
-  const bottom = H - 90;
+  const bottom = H - 78;
   const t0 = 10;
   const x = (i) => PAD.l + (i / Math.max(1, n - 1)) * plotW;
   const y = (v) => bottom - (Math.min(v, top) / top) * (bottom - t0);
@@ -264,14 +269,14 @@ export function snowBars(series, opts = {}) {
   let yax = '';
   for (let v = 0; v <= top + 1e-9; v += st) {
     svg += `<line class="grid" x1="${PAD.l}" x2="${Wd - PAD.r}" y1="${y(v)}" y2="${y(v)}"/>`;
-    yax += `<text class="ax-y" x="${PAD.l - 4}" y="${y(v) + 3}" text-anchor="end">${v}cm</text>`;
+    yax += `<text class="ax-y" x="${PAD.l - 4}" y="${y(v) + 3}" text-anchor="end">${v}</text>`;
   }
   // Giorni alternati con lo sfondo più chiaro e riga di mezzanotte ben visibile, fino alle pillole.
   const dayKeys = [...new Set(times.map((t) => t.slice(0, 10)))];
   dayKeys.forEach((d, k) => {
     const idx = times.map((t, i) => (t.startsWith(d) ? i : -1)).filter((i) => i >= 0);
     const x1 = k === 0 ? PAD.l : x(idx[0]);
-    if (k > 0) svg += `<line class="day-sep" x1="${x1}" x2="${x1}" y1="${t0}" y2="${bottom}"/><line class="day-sep" x1="${x1}" x2="${x1}" y1="${bottom + 20}" y2="${bottom + 44}"/>`;
+    if (k > 0) svg += `<line class="day-sep" x1="${x1}" x2="${x1}" y1="${t0}" y2="${bottom}"/><line class="day-sep" x1="${x1}" x2="${x1}" y1="${bottom + 20}" y2="${bottom + 36}"/>`;
   });
   svg += dayAxis(times, x, t0, bottom + 16, true, bottom);
   for (const s of slots) {
@@ -289,12 +294,13 @@ export function snowBars(series, opts = {}) {
     days[d].last = i;
     if (t.slice(11, 13) === '12') days[d].mid = i;
   });
-  for (const d of Object.values(days)) {
+  for (const [k, d] of Object.entries(days)) {
     let cx = d.mid != null ? x(d.mid) : x((d.first + d.last) / 2);
-    const txt = d.sum < 0.5 ? '–' : `${Math.round(d.sum)} cm`;
+    const tot = opts.total?.(k) ?? Math.round(d.sum);
+    const txt = tot < 1 ? '–' : `${tot} cm`;
     const w = txt.length * 7 + 14;
     cx = Math.max(cx, PAD.l + w / 2);
-    svg += `<rect class="pill${d.sum < 0.5 ? ' zero' : ''}"${d.sum >= 0.5 && opts.color ? ` style="fill:${opts.color(d.sum)}"` : ''} x="${cx - w / 2}" y="${bottom + 54}" width="${w}" height="20" rx="10"/><text class="pill-t" x="${cx}" y="${bottom + 68}" text-anchor="middle">${txt}</text>`;
+    svg += `<rect class="pill${tot < 1 ? ' zero' : ''}"${tot >= 1 && opts.color ? ` style="fill:${opts.color(tot)}"` : ''} x="${cx - w / 2}" y="${bottom + 42}" width="${w}" height="20" rx="10"/><text class="pill-t" x="${cx}" y="${bottom + 56}" text-anchor="middle">${txt}</text>`;
   }
   return {
     width: Wd,
@@ -311,7 +317,7 @@ export function snowBars(series, opts = {}) {
  * `grid` = { times, layers } di cloudGrid.
  */
 export function cloudCorridor(times, grid, { elev }) {
-  const H = 244;
+  const H = 232;
   const n = times.length;
   const { Wd, plotW } = geometry(times);
   if (!grid.times.length) return '<p class="muted">Dato non disponibile.</p>';
@@ -319,7 +325,7 @@ export function cloudCorridor(times, grid, { elev }) {
   const st = 500;
   const lo = Math.max(0, Math.floor((elev - 1500) / st) * st);
   const hi = Math.ceil((elev + 2000) / st) * st;
-  const bottom = H - 90;
+  const bottom = H - 78;
   const top = PAD.t;
   const x = (i) => PAD.l + (i / Math.max(1, n - 1)) * plotW;
   const y = (v) => top + (1 - (v - lo) / (hi - lo)) * (bottom - top);
@@ -328,12 +334,12 @@ export function cloudCorridor(times, grid, { elev }) {
   let yax = '';
   for (let v = lo; v <= hi + 1e-9; v += st) {
     svg += `<line class="grid" x1="${PAD.l}" x2="${Wd - PAD.r}" y1="${y(v)}" y2="${y(v)}"/>`;
-    yax += `<text class="ax-y" x="${PAD.l - 4}" y="${y(v) + 3}" text-anchor="end">${v >= 1000 ? `${(v / 1000).toFixed(1).replace('.0', '')}k` : v}</text>`;
+    yax += `<text class="ax-y" x="${PAD.l - 4}" y="${y(v) + 3}" text-anchor="end">${v}</text>`;
   }
   svg += dayAxis(times, x, top, bottom + 16, true, bottom);
   times.forEach((t, i) => {
     if (i > 0 && t.slice(0, 10) !== times[i - 1].slice(0, 10)) {
-      svg += `<line class="day-sep" x1="${x(i)}" x2="${x(i)}" y1="${top}" y2="${bottom}"/><line class="day-sep" x1="${x(i)}" x2="${x(i)}" y1="${bottom + 20}" y2="${bottom + 44}"/>`;
+      svg += `<line class="day-sep" x1="${x(i)}" x2="${x(i)}" y1="${top}" y2="${bottom}"/><line class="day-sep" x1="${x(i)}" x2="${x(i)}" y1="${bottom + 20}" y2="${bottom + 36}"/>`;
     }
   });
   svg += `<clipPath id="clip-corr"><rect x="0" y="${top}" width="${Wd}" height="${bottom - top}"/></clipPath><g clip-path="url(#clip-corr)">`;
@@ -365,7 +371,7 @@ export function cloudCorridor(times, grid, { elev }) {
 /** Grafico + striscia in un contenitore che scorre in orizzontale: PAGE_DAYS giorni visibili, gli altri con lo swipe. */
 export function scrollCharts(chart, strip) {
   if (typeof chart === 'string') return chart + (strip || '');
-  return `<div class="chart-wrap${W > 400 ? ' wide' : ''}">
+  return `<div class="chart-wrap${WIDE ? ' wide' : ''}">
     <div class="chart-scroll" data-keep-scroll="chart"><div class="chart-inner" style="width:${((chart.width / W) * 100).toFixed(2)}%">${chart.plot}${strip || ''}</div></div>
     <div class="chart-yax-box" style="width:${((PAD.l / W) * 100).toFixed(2)}%">${chart.axis}</div>
     ${chart.refLabel ? `<div class="ref-box" style="aspect-ratio:${W} ${chart.height}">${chart.refLabel}</div>` : ''}
