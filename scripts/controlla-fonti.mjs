@@ -8,14 +8,14 @@ import { STATIONS_URL, minutesAgo } from '../js/stations.js';
 const TITOLO = 'Stazioni di Polvere: qualcosa non va';
 const PAGINE = ['', '?p=2', '?p=3', '?p=4', '?p=5', '?p=6'];
 
-// Per ogni fonte: quante stazioni con una lettura di meno di 6 ore servono almeno (circa metà-due terzi del normale).
+// Per ogni fonte: quante stazioni con una lettura recente (6 ore, se non scritto) servono almeno (circa metà-due terzi del normale).
 export const FONTI = {
   asti: { nome: 'Dati Meteo Asti', min: 40 },
   slf: { nome: 'SLF (Svizzera)', min: 40 },
   vda: { nome: "Valle d'Aosta", min: 20 },
   arpa: { nome: 'Arpa Piemonte', min: 30 },
-  // Lombardia: i dati aperti arrivano spesso con ore di ritardo (a volte solo la neve), quindi soglia bassa.
-  lom: { nome: 'ARPA Lombardia', min: 4 },
+  // Lombardia: i dati aperti arrivano con ore di ritardo, quindi si avvisa solo se è ferma da un giorno.
+  lom: { nome: 'ARPA Lombardia', min: 4, ore: 24 },
   smn: { nome: 'MeteoSvizzera', min: 3 },
 };
 const MAX_ASSURDE = 3; // un sensore guasto ogni tanto è normale; da 3 stazioni della stessa fonte in su si avvisa
@@ -30,10 +30,10 @@ export function assurda(s) {
 // `stazioni`: tutte quelle ricevute. Restituisce [{ chiave, testo }].
 export function controllaStazioni(stazioni, ora = Date.now()) {
   const out = [];
-  for (const [k, { nome, min }] of Object.entries(FONTI)) {
+  for (const [k, { nome, min, ore = 6 }] of Object.entries(FONTI)) {
     const sue = stazioni.filter((s) => fonteDi(s) === k);
-    const fresche = sue.filter((s) => { const m = minutesAgo(s.ts, ora); return m != null && m <= 360; });
-    if (fresche.length < min) out.push({ chiave: `poche-${k}`, testo: `**${nome}**: solo ${fresche.length} stazioni aggiornate nelle ultime 6 ore (ne servono almeno ${min}).` });
+    const fresche = sue.filter((s) => { const m = minutesAgo(s.ts, ora); return m != null && m <= ore * 60; });
+    if (fresche.length < min) out.push({ chiave: `poche-${k}`, testo: `**${nome}**: solo ${fresche.length} stazioni aggiornate nelle ultime ${ore} ore (ne servono almeno ${min}).` });
     const strane = fresche.filter(assurda);
     if (strane.length >= MAX_ASSURDE) {
       const esempi = strane.slice(0, 3).map((s) => `${s.n}: temperatura ${s.t}, neve ${s.snow} cm, vento ${s.avg} km/h`).join('; ');
