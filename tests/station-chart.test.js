@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { scale, segments, inRange, readAt, xOf, historyHtml } from '../js/station-chart.js';
-import { orario, vdaRighe, vdaStazione, csvPunti, lombardiaPunti, msRoma, astiPunti, storia, VDA } from '../worker/stazioni.js';
+import { orario, vdaRighe, vdaStazione, oraUtc, csvPunti, lombardiaPunti, msRoma, astiPunti, storia, VDA } from '../worker/stazioni.js';
 
 const NOW = Date.UTC(2026, 11, 23, 8, 30);
 const H = 3600000;
@@ -79,4 +79,9 @@ test('riquadro: periodi oltre 48 ore spenti se la stazione ne ha 2 soli', () => 
   assert.match(html, /data-sh-days="7" aria-pressed="false" disabled/);
   assert.doesNotMatch(html, /data-sh-days="3" aria-pressed="false" disabled/);
   assert.match(html, /non dà la neve al suolo/);
+});
+
+test('Valle d\'Aosta: ore richieste sempre tonde', () => {
+  assert.equal(oraUtc(NOW), '2026-12-23 08:00:00');
+  assert.equal(oraUtc(NOW, true), '2026-12-23 08:59:59');
 });

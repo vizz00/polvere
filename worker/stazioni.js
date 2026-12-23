@@ -362,7 +362,8 @@ const VDA = [
   [3590, 'Valtournenche, Breuil Cervinia', 1998, 45.9314, 7.62623],
 ];
 const VDA_BASE = 'https://presidi2.regione.vda.it';
-const oraUtc = (ms) => new Date(ms).toISOString().slice(0, 19).replace('T', ' ');
+// Il sito restituisce solo "--" se le ore richieste non sono tonde.
+export const oraUtc = (ms, fine = false) => `${new Date(ms).toISOString().slice(0, 13).replace('T', ' ')}:${fine ? '59:59' : '00:00'}`;
 
 // Il sito regionale vuole un cookie di sessione e un codice scritto nella pagina di una stazione.
 async function vdaSessione() {
@@ -379,7 +380,7 @@ async function vdaDati(sessione, id, daMs, aMs) {
   const r = await fetch(`${VDA_BASE}/str_dataview_get_allparams_data_tbl`, {
     method: 'POST',
     headers: { 'content-type': 'application/x-www-form-urlencoded', 'x-requested-with': 'XMLHttpRequest', 'x-csrf-token': sessione.token, cookie: sessione.cookie },
-    body: new URLSearchParams({ id: String(id), aggr: 'hh', from: oraUtc(daMs), to: oraUtc(aMs) }).toString(),
+    body: new URLSearchParams({ id: String(id), aggr: 'hh', from: oraUtc(daMs), to: oraUtc(aMs, true) }).toString(),
   });
   if (!r.ok) throw new Error(`vda ${r.status}`);
   return r.json();
