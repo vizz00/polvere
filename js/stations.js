@@ -1,5 +1,5 @@
 // Stazioni meteo in tempo reale: riquadro "Adesso in quota" nella pagina del posto.
-// Dati: Dati Meteo Asti (CC BY 2.5 IT), SLF e MeteoSvizzera, letti da un piccolo servizio (worker/stazioni.js).
+// Dati: Dati Meteo Asti (CC BY 2.5 IT), Centro Funzionale VdA (CC BY 4.0), SLF, ARPA Lombardia e MeteoSvizzera, letti da un piccolo servizio (worker/stazioni.js).
 // (Se STATIONS_URL è vuoto non si scarica nulla.)
 export const STATIONS_URL = 'https://crimson-fog-a5fa.riccardovizzolini0.workers.dev/';
 const SAMPLE_URL = '';
@@ -23,20 +23,36 @@ export function sameSide(place, s, km) {
 export async function loadStations() {
   const url = STATIONS_URL || SAMPLE_URL;
   if (!url) throw new Error('stazioni: indirizzo mancante');
-  // Seconda richiesta ("?p=2"): altre stazioni SLF (il Worker gratuito ne legge al massimo ~50 per volta). Se fallisce si va avanti.
-  const [r, r2] = await Promise.all([
-    fetch(url, { cache: 'no-store' }),
-    fetch(`${url}${url.includes('?') ? '&' : '?'}p=2`, { cache: 'no-store' }).catch(() => null),
-  ]);
+  // Altre richieste: "?p=2" altre stazioni SLF, "?p=3" Valle d'Aosta (il Worker gratuito ne legge al massimo ~50 per volta).
+  // Se una fallisce o tarda si va avanti senza.
+  const more = (p) => fetch(`${url}${url.includes('?') ? '&' : '?'}p=${p}`, { cache: 'no-store', signal: AbortSignal.timeout?.(12000) })
+    .then((x) => (x.ok ? x.json() : null))
+    .catch(() => null);
+  const [r, ...extra] = await Promise.all([fetch(url, { cache: 'no-store' }), more(2), more(3)]);
   if (!r.ok) throw new Error(`stazioni ${r.status}`);
   const j = await r.json();
-  const extra = r2 && r2.ok ? await r2.json().catch(() => null) : null;
-  const seen = new Set((j.stations || []).map((s) => s.id));
-  const more = (extra?.stations || []).filter((s) => !seen.has(s.id)); // un Worker non aggiornato risponde uguale: niente doppioni
-  return { ...j, stations: [...(j.stations || []), ...more], example: !STATIONS_URL };
+  const all = [...(j.stations || [])];
+  const seen = new Set(all.map((s) => s.id));
+  for (const e of extra) {
+    for (const s of e?.stations || []) {
+      if (seen.has(s.id)) continue; // un Worker non aggiornato risponde uguale: niente doppioni
+      seen.add(s.id);
+      all.push(s);
+    }
+  }
+  return { ...j, stations: all, example: !STATIONS_URL };
 }
 
-// Stazioni vicine al posto: le più alte entro MAX_KM (max 3), più una con la neve al suolo se manca.
+// Storia oraria di una stazione: { source, maxDays?, points: [[secondi, temperatura, neve al suolo]] }.
+export async function loadHistory(id) {
+  const r = await fetch(`${STATIONS_URL}?h=${encodeURIComponent(id)}`);
+  if (!r.ok) throw new Error(`storia ${r.status}`);
+  const j = await r.json();
+  if (!Array.isArray(j.points)) throw new Error('storia: servizio da aggiornare');
+  return j;
+}
+
+// Stazioni vicine al posto: le più alte entro MAX_KM (max 3), più le 2 più vicine con la neve al suolo.
 export function nearStations(place, stations, now = Date.now()) {
   // Si scartano le stazioni ferme da più di 6 ore (guaste o spente).
   const fresh = (s) => { const m = minutesAgo(s.ts, now); return m != null && m <= 360; };
@@ -44,9 +60,9 @@ export function nearStations(place, stations, now = Date.now()) {
     .map((s) => ({ ...s, km: distKm(place, s) }))
     .filter((s) => s.km <= MAX_KM && s.alt >= 1800 && fresh(s) && sameSide(place, s, s.km));
   const high = [...near].sort((a, b) => b.alt - a.alt).slice(0, 3);
-  const withSnow = near.filter((s) => s.snow != null && !high.includes(s)).sort((a, b) => a.km - b.km)[0];
+  const withSnow = near.filter((s) => s.snow != null && !high.includes(s)).sort((a, b) => a.km - b.km).slice(0, 2);
   // In elenco dalla più bassa alla più alta.
-  return (withSnow ? [...high, withSnow] : high).sort((a, b) => a.alt - b.alt);
+  return [...high, ...withSnow].sort((a, b) => a.alt - b.alt);
 }
 
 // Neve al suolo (fondo) per il posto: stazione entro MAX_KM che la misura, la più vicina come quota e distanza.

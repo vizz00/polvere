@@ -787,7 +787,33 @@ h1, h2, h3, .page-title, .summary-main, .total-num, .place-head .ss-cell b, .dl 
 .st-head { color: var(--muted); font-size: 11px; padding-bottom: 4px; border-bottom: 1px solid var(--line); }
 .st-head span:not(:first-child), .st-row > span:not(:first-child) { text-align: right; }
 .st-row { padding: 7px 0; border-bottom: 1px solid var(--line); font-variant-numeric: tabular-nums; }
+button.st-row { width: 100%; background: none; border: 0; border-bottom: 1px solid var(--line); color: inherit; font: inherit; text-align: left; cursor: pointer; }
 .st-row:last-of-type { border-bottom: 0; }
+.stations .st-row .st-name .chev { display: inline-block; width: 14px; height: 14px; vertical-align: -2px; color: var(--accent); transform: none; transition: transform .2s; }
+.stations .st-row[aria-expanded="true"] .st-name .chev { transform: rotate(180deg); }
+/* Grafici di una stazione */
+.st-hist { padding: 8px 0 12px; border-bottom: 1px solid var(--line); }
+.sh-ranges { display: flex; justify-content: space-between; gap: 18px; max-width: 360px; margin: 0 auto 8px; }
+.sh-ranges button { flex: 1; min-height: 36px; background: none; border: 0; border-bottom: 2px solid transparent; color: var(--muted); font: inherit; font-size: 14px; cursor: pointer; }
+.sh-ranges button[aria-pressed="true"] { color: var(--text); font-weight: 700; border-bottom-color: var(--accent); }
+.sh-ranges button:disabled { opacity: .35; cursor: default; }
+.sh-plot { max-width: 720px; touch-action: pan-y; }
+.sh-plot svg { display: block; width: 100%; height: auto; }
+.sh-plot text { fill: var(--muted); font-size: 10px; }
+.sh-head { display: flex; justify-content: space-between; align-items: baseline; margin: 8px 0 2px; font-size: 13px; font-weight: 600; }
+.sh-val small { color: var(--muted); font-weight: 400; margin-right: 4px; }
+.sh-val b { font-size: 16px; font-variant-numeric: tabular-nums; }
+.sh-grid { stroke: var(--line); stroke-width: 1; }
+.sh-zero { stroke: var(--muted); stroke-width: 1; stroke-dasharray: 3 3; }
+.sh-line { fill: none; stroke-width: 1.8; stroke-linejoin: round; stroke-linecap: round; }
+.sh-area { stroke: none; opacity: .18; }
+.sh-line.sh-cold { stroke: var(--accent); }
+.sh-area.sh-cold { fill: var(--accent); }
+.sh-line.sh-warm { stroke: var(--warn); }
+.sh-area.sh-warm { fill: var(--warn); }
+.sh-cursor { stroke: var(--text); stroke-width: 1; }
+.sh-note { margin: 6px 0 0; color: var(--muted); font-size: 11px; }
+.sh-none { margin: 6px 0; font-size: 13px; }
 .st-name { font-size: 14px; min-width: 0; }
 .st-name small, .st-w small, .st-s small { display: block; color: var(--muted); font-size: 11px; }
 .st-w small, .st-s small { display: inline; margin-left: 2px; }

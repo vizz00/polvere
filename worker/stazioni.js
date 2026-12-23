@@ -1,6 +1,8 @@
 // Servizio gratuito (Cloudflare Worker): legge le stazioni di Dati Meteo Asti / Meteo Valle d'Aosta
 // e le restituisce all'app in formato compatto, con i permessi (CORS) che il sito originale non dà.
-// Dati: Dati Meteo Asti (CC BY 2.5 IT), SLF, MeteoSvizzera (dati aperti OGD, citare la fonte).
+// Dati: Dati Meteo Asti (CC BY 2.5 IT), Centro Funzionale Regione Valle d'Aosta (CC BY 4.0), SLF,
+// ARPA Lombardia (CC BY 4.0), MeteoSvizzera (dati aperti OGD, citare la fonte).
+// Richieste: "/" stazioni adesso; "?p=2" altre SLF; "?p=3" Valle d'Aosta; "?h=<id>" storia di una stazione.
 const SORGENTE = 'https://maps.datimeteoasti.it/api/mapStations';
 // Rettangolo delle zone che interessano: Alpi Marittime/Cozie/Graie, Valle d'Aosta, Valsesia, Ossola.
 const AREA = { latMin: 44.0, latMax: 46.65, lonMin: 6.55, lonMax: 8.95 }; // Alpi occidentali e centrali (VdA, Piemonte, Ossola)
@@ -322,14 +324,265 @@ async function lombardiaTutte() {
   }
 }
 
-export { SLF, SLF2 };
+// ---------- Valle d'Aosta: Centro Funzionale regionale (dati ufficiali, CC BY 4.0) ----------
+// Stazioni dai 1800 m in su: [numero, nome "Comune, Località", quota, lat, lon].
+const VDA = [
+  [1040, 'Bionaz, Place Moulin', 1979, 45.8997, 7.49137],
+  [1080, 'Chamois, Lac de Lou', 2020, 45.8446, 7.62275],
+  [1120, 'Champorcher, Rifugio Dondena', 2181, 45.6123, 7.55184],
+  [1160, 'Cogne, Grand-Crot', 2279, 45.588, 7.36744],
+  [1170, 'Courmayeur, Ferrachet', 2290, 45.8668, 7.02754],
+  [1190, 'Courmayeur, Lex Blanche', 2162, 45.7664, 6.83826],
+  [1200, 'Courmayeur, Mont de la Saxe', 2110, 45.817, 6.98204],
+  [1220, 'Courmayeur, Pré-de-Bard', 2040, 45.8843, 7.06523],
+  [1240, 'Fénis, Lavodilec', 2250, 45.6448, 7.48514],
+  [1250, 'Gressan, Pila-Leissé', 2280, 45.6643, 7.30885],
+  [1260, 'Gressoney-la-Trinité, Alpe Courtlys', 1992, 45.8683, 7.80761],
+  [1300, 'Gressoney-Saint-Jean, Weissmatten', 2038, 45.7484, 7.82505],
+  [1340, 'La Thuile, La Grande Tête', 2430, 45.6837, 6.91591],
+  [1390, 'Morgex, Lavancher', 2842, 45.7952, 7.02014],
+  [1400, 'Morgex, Lavancher Vento', 2876, 45.7966, 7.01884],
+  [1440, 'Ollomont, By', 2017, 45.8814, 7.30066],
+  [1510, 'Pré-Saint-Didier, Plan Praz', 2177, 45.7547, 6.9521],
+  [1530, 'Rhêmes-Saint-Georges, Feleumaz', 2362, 45.6078, 7.12436],
+  [1580, 'Saint-Pierre, Becca-France', 2300, 45.7524, 7.19682],
+  [1590, 'Saint-Rhémy-en-Bosses, Crévacol', 2018, 45.8291, 7.15589],
+  [1600, 'Saint-Rhémy-en-Bosses, Gran San Bernardo', 2360, 45.8695, 7.15363],
+  [1610, 'Saint-Rhémy-en-Bosses, Mont-Botsalet', 2500, 45.8414, 7.14905],
+  [1620, 'Valgrisenche, Menthieu', 1859, 45.6137, 7.0525],
+  [1670, 'Valsavarenche, Orvieille', 2170, 45.5799, 7.19196],
+  [1690, 'Valtournenche, Cime Bianche', 3100, 45.9182, 7.69146],
+  [1700, 'Valtournenche, Lago Goillet', 2541, 45.9313, 7.66271],
+  [1710, 'Valtournenche, Grandes Murailles', 2566, 45.9295, 7.60298],
+  [1730, 'Ayas, Alpe Aventine', 2045, 45.8742, 7.71959],
+  [1780, 'Gressoney-la-Trinité, Diga Gabiet', 2373, 45.8456, 7.8478],
+  [2530, 'Saint-Pierre, Lago delle Rane', 2370, 45.7636, 7.19172],
+  [2560, 'Gressoney-Saint-Jean, Lago di Seebna', 2270, 45.741, 7.90497],
+  [3550, 'Gressoney-la-Trinité, D\'Ejola', 1837, 45.8561, 7.81496],
+  [3590, 'Valtournenche, Breuil Cervinia', 1998, 45.9314, 7.62623],
+];
+const VDA_BASE = 'https://presidi2.regione.vda.it';
+const oraUtc = (ms) => new Date(ms).toISOString().slice(0, 19).replace('T', ' ');
+
+// Il sito regionale vuole un cookie di sessione e un codice scritto nella pagina di una stazione.
+async function vdaSessione() {
+  const r = await fetch(`${VDA_BASE}/str_dataview_station/1730`);
+  if (!r.ok) throw new Error(`vda ${r.status}`);
+  const token = /X-CSRF-Token['"]\s*,\s*['"]([^'"]+)/i.exec(await r.text())?.[1];
+  const list = r.headers.getSetCookie ? r.headers.getSetCookie() : [r.headers.get('set-cookie') || ''];
+  const cookie = list.map((c) => c.split(';')[0]).filter(Boolean).join('; ');
+  if (!token) throw new Error('vda: codice non trovato');
+  return { token, cookie };
+}
+
+async function vdaDati(sessione, id, daMs, aMs) {
+  const r = await fetch(`${VDA_BASE}/str_dataview_get_allparams_data_tbl`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/x-www-form-urlencoded', 'x-requested-with': 'XMLHttpRequest', 'x-csrf-token': sessione.token, cookie: sessione.cookie },
+    body: new URLSearchParams({ id: String(id), aggr: 'hh', from: oraUtc(daMs), to: oraUtc(aMs) }).toString(),
+  });
+  if (!r.ok) throw new Error(`vda ${r.status}`);
+  return r.json();
+}
+
+// Righe orarie: [{ ms, t, hs, v (m/s), dir }]. L'ordine delle colonne cambia da stazione a stazione; "--" = manca.
+export function vdaRighe(json) {
+  const nomi = (json?.params || []).map((p) => String(p.parameter_fullname || ''));
+  const col = (re) => nomi.findIndex((n) => re.test(n));
+  const iT = col(/^Temperatura \[/), iS = col(/^Altezza neve/), iV = col(/^Velocità Vento/), iD = col(/^Direzione Vento/);
+  return (json?.data || [])
+    .map((r) => {
+      const g = (i) => (i < 0 ? null : num(r[`col${i}`]));
+      return { ms: Date.parse(`${String(r.fulldate).replace(' ', 'T')}Z`), t: g(iT), hs: g(iS), v: g(iV), dir: g(iD) }; // ore in UTC
+    })
+    .filter((r) => Number.isFinite(r.ms) && (r.t != null || r.hs != null || r.v != null))
+    .sort((a, b) => a.ms - b.ms);
+}
+
+export function vdaStazione([id, nome, alt, lat, lon], righe) {
+  const u = righe[righe.length - 1];
+  if (!u) return null;
+  return {
+    id: `vda-${id}`,
+    n: nome,
+    alt,
+    lat,
+    lon,
+    ts: new Date(u.ms).toISOString(),
+    t: u.t,
+    avg: u.v == null ? null : Math.round(u.v * 36) / 10,
+    gust: null, // il sito regionale non dà la raffica
+    gmax: null,
+    dir: u.dir,
+    snow: u.hs,
+    s24: neve24(righe.map((r) => ({ ms: r.ms, hs: r.hs ?? NaN }))),
+    rain: null,
+  };
+}
+
+async function vdaTutte() {
+  const sessione = await vdaSessione();
+  const ora = Date.now();
+  const res = [];
+  // A gruppi di 6, per non pesare sul sito regionale.
+  for (let i = 0; i < VDA.length; i += 6) {
+    res.push(...(await Promise.all(VDA.slice(i, i + 6).map(async (st) => {
+      try {
+        return vdaStazione(st, vdaRighe(await vdaDati(sessione, st[0], ora - 26 * 3600000, ora)));
+      } catch {
+        return null;
+      }
+    }))));
+  }
+  return res.filter(Boolean);
+}
+
+// ---------- Storia di una stazione, per i grafici ----------
+const GIORNI = 30;
+
+// Un punto per ora: [secondi, temperatura, neve al suolo]. `punti`: [{ ms, t, hs }].
+export function orario(punti, ora = Date.now()) {
+  const da = ora - GIORNI * 86400000;
+  const h = new Map();
+  for (const p of [...punti].sort((a, b) => a.ms - b.ms)) {
+    if (!Number.isFinite(p.ms) || p.ms < da || p.ms > ora + 3600000) continue;
+    const k = Math.floor(p.ms / 3600000);
+    const x = h.get(k) || [k * 3600, null, null];
+    if (p.t != null) x[1] = Math.round(p.t * 10) / 10;
+    if (p.hs != null) x[2] = Math.max(0, Math.round(p.hs));
+    h.set(k, x);
+  }
+  return [...h.values()].sort((a, b) => a[0] - b[0]).filter((x) => x[1] != null || x[2] != null);
+}
+
+// CSV con intestazione: restituisce [{ ms, t, hs }] dalle colonne indicate.
+export function csvPunti(intestazione, corpo, sep, colData, colT, colS, data) {
+  const h = intestazione.trim().split(sep);
+  const iD = h.indexOf(colData), iT = h.indexOf(colT), iS = h.indexOf(colS);
+  const out = [];
+  for (const riga of corpo.split('\n')) {
+    const c = riga.trim().split(sep);
+    if (c.length !== h.length) continue; // riga tagliata a metà o intestazione
+    const ms = data(c[iD]);
+    if (Number.isFinite(ms)) out.push({ ms, t: num(c[iT]), hs: num(c[iS]) });
+  }
+  return out;
+}
+
+const testo = async (url, range) => {
+  const r = await fetch(url, { headers: range ? { range: `bytes=${range}` } : {}, cf: { cacheTtl: 600, cacheEverything: true } });
+  return r.ok ? r.text() : '';
+};
+
+async function storiaSmn(sigla) {
+  const u = `https://data.geo.admin.ch/ch.meteoschweiz.ogd-smn/${sigla}/ogd-smn_${sigla}_h_`;
+  const [oggi, prima] = await Promise.all([testo(`${u}now.csv`), testo(`${u}recent.csv`, '-200000')]);
+  const testa = oggi.split('\n')[0];
+  if (!testa) throw new Error('storia non disponibile');
+  const data = (s) => {
+    const m = /^(\d\d)\.(\d\d)\.(\d{4}) (\d\d):(\d\d)$/.exec(s || '');
+    return m ? Date.UTC(+m[3], +m[2] - 1, +m[1], +m[4], +m[5]) : NaN;
+  };
+  return csvPunti(testa, `${prima}\n${oggi}`, ';', 'reference_timestamp', 'tre200h0', 'htoauths', data);
+}
+
+// SLF: l'archivio CSV arriva fino a qualche giorno fa (si legge solo la coda), le ultime 48 ore dall'API.
+async function storiaSlf(code) {
+  const u = `https://measurement-data.slf.ch/imis/data/by_station/${code}.csv`;
+  const [testa, coda, recenti] = await Promise.all([
+    testo(u, '0-600'),
+    testo(u, '-300000'),
+    testo(`https://measurement-api.slf.ch/public/api/imis/station/${code}/measurements`),
+  ]);
+  const punti = testa ? csvPunti(testa.split('\n')[0], coda, ',', 'measure_date', 'TA_30MIN_MEAN', 'HS', (s) => Date.parse(String(s).replace(' ', 'T'))) : [];
+  for (const r of recenti ? JSON.parse(recenti) : []) punti.push({ ms: Date.parse(r.measure_date), t: num(r.TA_30MIN_MEAN), hs: num(r.HS) });
+  return punti;
+}
+
+async function storiaLom([, , , , , sT, , , sN]) {
+  const ids = [sT, sN].filter((x) => x != null);
+  if (!ids.length) return [];
+  const da = new Date(Date.now() - GIORNI * 86400000).toISOString().slice(0, 19);
+  const where = `idsensore in(${ids.map((i) => `'${i}'`).join(',')}) AND data>'${da}' AND date_extract_mm(data)=0`; // una lettura l'ora
+  const r = await testo(`${LOM_MISURE}?$where=${encodeURIComponent(where)}&$order=${encodeURIComponent('data DESC')}&$limit=5000`);
+  return lombardiaPunti(r ? JSON.parse(r) : [], sT, sN);
+}
+
+export function lombardiaPunti(righe, sT, sN) {
+  return righe
+    .filter((r) => (!r.stato || r.stato === 'VA') && (r.idoperatore == null || String(r.idoperatore) === '1'))
+    .map((r) => {
+      const v = num(r.valore);
+      const x = v == null || v <= -900 ? null : v;
+      return { ms: Date.parse(`${String(r.data).slice(0, 19)}Z`) - 3600000, t: String(r.idsensore) === String(sT) ? x : null, hs: String(r.idsensore) === String(sN) ? x : null };
+    });
+}
+
+// Ora italiana "AAAA-MM-GGThh:mm:ss" -> millisecondi UTC.
+export function msRoma(s) {
+  const utc = Date.parse(`${String(s).slice(0, 19)}Z`);
+  if (!Number.isFinite(utc)) return NaN;
+  const p = new Intl.DateTimeFormat('en-US', { timeZone: 'Europe/Rome', hourCycle: 'h23', year: 'numeric', month: 'numeric', day: 'numeric', hour: 'numeric', minute: 'numeric' }).formatToParts(utc);
+  const g = (k) => +p.find((x) => x.type === k).value;
+  return utc - (Date.UTC(g('year'), g('month') - 1, g('day'), g('hour'), g('minute')) - utc);
+}
+
+// Dati Meteo Asti pubblica solo le ultime 48 ore. Il file è grande (circa 1 MB): si leggono solo le due serie che servono.
+export function astiPunti(testoJson) {
+  const serie = (nome) => {
+    const i = testoJson.indexOf(`"${nome}":[`);
+    if (i < 0) return [];
+    const a = testoJson.indexOf('[', i);
+    return JSON.parse(testoJson.slice(a, testoJson.indexOf(']', a) + 1));
+  };
+  const temp = serie('parametersGraphData'), neve = serie('snowGraphData');
+  if (!temp.length && !neve.length) return [];
+  const offset = temp.length || neve.length ? msRoma((temp[0] || neve[0]).timestamp) - Date.parse(`${(temp[0] || neve[0]).timestamp}Z`) : 0;
+  const ms = (s) => Date.parse(`${s}Z`) + offset;
+  return [
+    ...temp.map((r) => ({ ms: ms(r.timestamp), t: num(r.temperature), hs: null })),
+    ...neve.map((r) => ({ ms: ms(r.timestamp), t: null, hs: num(r.snowHeight) })),
+  ];
+}
+
+export async function storia(id) {
+  const [, tipo, resto] = /^(vda|smn|slf|lom)-(\w+)$/.exec(id) || [];
+  if (tipo === 'vda' && VDA.some((s) => String(s[0]) === resto)) {
+    const ora = Date.now();
+    const righe = vdaRighe(await vdaDati(await vdaSessione(), resto, ora - GIORNI * 86400000, ora));
+    return { source: "Centro Funzionale Regione Valle d'Aosta (CC BY 4.0)", points: orario(righe) };
+  }
+  if (tipo === 'smn' && SMN.some((s) => s[0] === resto)) return { source: 'MeteoSvizzera', points: orario(await storiaSmn(resto.toLowerCase())) };
+  if (tipo === 'slf' && [...SLF, ...SLF2].some((s) => s[0] === resto)) return { source: 'SLF', points: orario(await storiaSlf(resto)) };
+  if (tipo === 'lom') {
+    const st = LOM.find((s) => String(s[0]) === resto);
+    if (st) return { source: 'ARPA Lombardia (CC BY 4.0)', points: orario(await storiaLom(st)) };
+  }
+  if (/^([0-9A-F]{2}:){5}[0-9A-F]{2}$/i.test(id)) {
+    const t = await testo(`https://maps.datimeteoasti.it/api/stationDataGraph/${id}`);
+    return { source: 'Dati Meteo Asti (CC BY 2.5 IT)', maxDays: 2, points: orario(astiPunti(t)) };
+  }
+  return null;
+}
+
+export { SLF, SLF2, VDA };
 
 export default {
   async fetch(req) {
     const cors = { 'access-control-allow-origin': '*', 'access-control-allow-methods': 'GET', 'content-type': 'application/json; charset=utf-8' };
     if (req.method === 'OPTIONS') return new Response(null, { headers: cors });
     try {
-      if (new URL(req.url).searchParams.get('p') === '2') {
+      const q = new URL(req.url).searchParams;
+      if (q.has('h')) {
+        const h = await storia(q.get('h'));
+        if (!h) return new Response(JSON.stringify({ error: 'stazione sconosciuta' }), { status: 404, headers: cors });
+        return new Response(JSON.stringify({ id: q.get('h'), ...h }), { headers: { ...cors, 'cache-control': 'public, max-age=600' } });
+      }
+      if (q.get('p') === '3') {
+        const body3 = JSON.stringify({ updated: new Date().toISOString(), source: 'Centro Funzionale VdA (CC BY 4.0)', stations: await vdaTutte() });
+        return new Response(body3, { headers: { ...cors, 'cache-control': 'public, max-age=300' } });
+      }
+      if (q.get('p') === '2') {
         const extra = await slfTutte(SLF2);
         const body2 = JSON.stringify({ updated: new Date().toISOString(), source: 'SLF', stations: extra });
         return new Response(body2, { headers: { ...cors, 'cache-control': 'public, max-age=60' } });
