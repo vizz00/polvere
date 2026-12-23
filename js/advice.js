@@ -222,7 +222,16 @@ export function stormSummary(entries) {
   const lines = [];
 
   const snowyIdx = perDay.map((v, i) => (v >= ADVICE.dayMin ? i : -1)).filter((i) => i >= 0);
-  const near = snowyIdx.filter((i) => i < ADVICE.days);
+  let near = snowyIdx.filter((i) => i < ADVICE.days);
+  // Neve solo in pochi posti: la mediana resta sotto soglia, i giorni si leggono dal posto più colpito.
+  let local = false;
+  let amount = perDay;
+  if (!near.length && top.total >= ADVICE.stormMin) {
+    local = true;
+    amount = dates.map((_, i) => snowOf(top.e.summary.days[i]));
+    const most = Math.max(...amount.slice(0, ADVICE.days));
+    near = amount.slice(0, ADVICE.days).map((v, i) => (v >= Math.min(ADVICE.dayMin, most) ? i : -1)).filter((i) => i >= 0);
+  }
   let headline;
   if (top.total < ADVICE.stormMin) {
     headline = 'Nessuna nevicata importante nei prossimi giorni';
@@ -230,9 +239,14 @@ export function stormSummary(entries) {
   } else {
     const from = near[0];
     const to = near[near.length - 1];
-    const best = near.reduce((b, i) => (perDay[i] > perDay[b] ? i : b), near[0]);
-    headline = from === to ? `Neve ${dayLabel(dates[from], from)}` : `Neve da ${dayLabel(dates[from], from)} a ${dayLabel(dates[to], to)}`;
-    lines.push(`Giorno più nevoso: ${dayLabel(dates[best], best)}, circa ${cm(perDay[best])} cm (mediana tra i posti). Il più colpito è ${top.name}, circa ${cm(top.total)} cm in 3 giorni.`);
+    const best = near.reduce((b, i) => (amount[i] > amount[b] ? i : b), near[0]);
+    const what = local ? 'Neve solo in alcuni posti,' : 'Neve';
+    headline = from === to ? `${what} ${dayLabel(dates[from], from)}` : `${what} da ${dayLabel(dates[from], from)} a ${dayLabel(dates[to], to)}`;
+    lines.push(
+      local
+        ? `Il più colpito è ${top.name}, circa ${cm(top.total)} cm in 3 giorni. In quasi tutti gli altri poca o nessuna neve fresca.`
+        : `Giorno più nevoso: ${dayLabel(dates[best], best)}, circa ${cm(perDay[best])} cm (mediana tra i posti). Il più colpito è ${top.name}, circa ${cm(top.total)} cm in 3 giorni.`
+    );
     // Come cade: temperatura e vento del posto più colpito, nel giorno più nevoso.
     const day = top.e.summary.days[best];
     const bits = [];
