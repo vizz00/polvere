@@ -99,3 +99,15 @@ test('Valle d\'Aosta: i cookie si tengono anche attraverso un reindirizzamento',
     globalThis.fetch = vero;
   }
 });
+
+test('neve VdA: scarta i salti del sensore, tiene una nevicata vera', async () => {
+  const { senzaPicchi, neve24 } = await import('../worker/stazioni.js');
+  const righe = (hs) => hs.map((h, i) => ({ ms: i * 3600000, hs: h }));
+  // Letture vere di Morgex Lavancher con i salti a 241, 409 e 440 cm.
+  const rotte = [160, 160, 159, 160, 241, 160, 159, 151, 409, 160, null, 440, null, 162, 161, 161, 160, 159, 156, 155, 157, 440, 440, null, 157, 158, 157];
+  const pulite = senzaPicchi(righe(rotte));
+  assert.ok(pulite.every((r) => r.hs == null || r.hs < 170));
+  assert.ok(neve24(pulite.map((r) => ({ ms: r.ms, hs: r.hs ?? NaN }))) < 15);
+  const nevicata = righe([100, 100, 104, 110, 118, 126, 134, 142, 150, 156, 160, 160, 160, 159]);
+  assert.deepEqual(senzaPicchi(nevicata), nevicata);
+});
