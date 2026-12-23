@@ -411,17 +411,29 @@ async function vdaDati(sessione, id, daMs, aMs) {
 }
 
 // Righe orarie: [{ ms, t, hs, v (m/s), dir }]. L'ordine delle colonne cambia da stazione a stazione; "--" = manca.
+// Il sensore di neve a volte salta a valori assurdi per un'ora o due (es. 440 cm con 157 veri): si scarta la lettura
+// che dista più di 40 cm dalla mediana delle letture vicine (6 prima e 6 dopo).
+export function senzaPicchi(righe) {
+  const valide = righe.filter((r) => r.hs != null);
+  const picchi = new Set(valide.filter((r, i) => {
+    const vicine = valide.slice(Math.max(0, i - 6), i + 7).map((x) => x.hs).sort((a, b) => a - b);
+    return Math.abs(r.hs - vicine[Math.floor(vicine.length / 2)]) > 40;
+  }));
+  return righe.map((r) => (picchi.has(r) ? { ...r, hs: null } : r));
+}
+
 export function vdaRighe(json) {
   const nomi = (json?.params || []).map((p) => String(p.parameter_fullname || ''));
   const col = (re) => nomi.findIndex((n) => re.test(n));
   const iT = col(/^Temperatura \[/), iS = col(/^Altezza neve/), iV = col(/^Velocità Vento/), iD = col(/^Direzione Vento/);
-  return (json?.data || [])
+  const righe = (json?.data || [])
     .map((r) => {
       const g = (i) => (i < 0 ? null : num(r[`col${i}`]));
       return { ms: Date.parse(`${String(r.fulldate).replace(' ', 'T')}Z`), t: g(iT), hs: g(iS), v: g(iV), dir: g(iD) }; // ore in UTC
     })
     .filter((r) => Number.isFinite(r.ms) && (r.t != null || r.hs != null || r.v != null))
     .sort((a, b) => a.ms - b.ms);
+  return senzaPicchi(righe);
 }
 
 export function vdaStazione([id, nome, alt, lat, lon], righe) {
@@ -439,7 +451,7 @@ export function vdaStazione([id, nome, alt, lat, lon], righe) {
     gust: null, // il sito regionale non dà la raffica
     gmax: null,
     dir: u.dir,
-    snow: u.hs,
+    snow: u.hs ?? righe.slice(-4).findLast((r) => r.hs != null)?.hs ?? null,
     s24: neve24(righe.map((r) => ({ ms: r.ms, hs: r.hs ?? NaN }))),
     rain: null,
   };
