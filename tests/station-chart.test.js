@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { scale, segments, inRange, readAt, xOf, historyHtml } from '../js/station-chart.js';
-import { orario, vdaRighe, vdaStazione, oraUtc, csvPunti, lombardiaPunti, msRoma, astiPunti, storia, VDA } from '../worker/stazioni.js';
+import { orario, vdaRighe, vdaStazione, vdaSessione, oraUtc, csvPunti, lombardiaPunti, msRoma, astiPunti, storia, VDA } from '../worker/stazioni.js';
 
 const NOW = Date.UTC(2026, 11, 23, 8, 30);
 const H = 3600000;
@@ -84,4 +84,18 @@ test('riquadro: periodi oltre 48 ore spenti se la stazione ne ha 2 soli', () => 
 test('Valle d\'Aosta: ore richieste sempre tonde', () => {
   assert.equal(oraUtc(NOW), '2026-12-23 08:00:00');
   assert.equal(oraUtc(NOW, true), '2026-12-23 08:59:59');
+});
+
+test('Valle d\'Aosta: i cookie si tengono anche attraverso un reindirizzamento', async () => {
+  const vero = globalThis.fetch;
+  globalThis.fetch = async (url, opt = {}) => (opt.headers?.cookie?.includes('SID=abc')
+    ? new Response("x.setRequestHeader('X-CSRF-Token', 'tok');", { headers: [['set-cookie', 'LB=2; path=/']] })
+    : new Response(null, { status: 302, headers: [['location', '/altra'], ['set-cookie', 'SID=abc; path=/; HttpOnly'], ['set-cookie', 'LB=1; path=/']] }));
+  try {
+    const s = await vdaSessione();
+    assert.equal(s.token, 'tok');
+    assert.equal(s.cookie, 'SID=abc; LB=2');
+  } finally {
+    globalThis.fetch = vero;
+  }
 });

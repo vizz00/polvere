@@ -366,24 +366,48 @@ const VDA_BASE = 'https://presidi2.regione.vda.it';
 export const oraUtc = (ms, fine = false) => `${new Date(ms).toISOString().slice(0, 13).replace('T', ' ')}:${fine ? '59:59' : '00:00'}`;
 
 // Il sito regionale vuole un cookie di sessione e un codice scritto nella pagina di una stazione.
-async function vdaSessione() {
-  const r = await fetch(`${VDA_BASE}/str_dataview_station/1730`);
+// I cookie si raccolgono anche durante i reindirizzamenti (fetch da solo li perderebbe).
+function raccogliCookie(headers, barattolo) {
+  const lista = headers.getSetCookie?.() ?? headers.getAll?.('set-cookie') ?? String(headers.get('set-cookie') || '').split(/,(?=\s*[^;,=\s]+=)/);
+  for (const c of lista) {
+    const coppia = String(c).split(';')[0].trim();
+    const i = coppia.indexOf('=');
+    if (i > 0) barattolo.set(coppia.slice(0, i), coppia.slice(i + 1));
+  }
+}
+const intestazioneCookie = (barattolo) => [...barattolo].map(([k, v]) => `${k}=${v}`).join('; ');
+
+export async function vdaSessione() {
+  const barattolo = new Map();
+  let url = `${VDA_BASE}/str_dataview_station/1730`;
+  let r;
+  for (let i = 0; i < 5; i++) {
+    r = await fetch(url, { redirect: 'manual', headers: barattolo.size ? { cookie: intestazioneCookie(barattolo) } : {} });
+    raccogliCookie(r.headers, barattolo);
+    const verso = r.status >= 300 && r.status < 400 ? r.headers.get('location') : null;
+    if (!verso) break;
+    url = new URL(verso, url).href;
+  }
   if (!r.ok) throw new Error(`vda ${r.status}`);
   const token = /X-CSRF-Token['"]\s*,\s*['"]([^'"]+)/i.exec(await r.text())?.[1];
-  const list = r.headers.getSetCookie ? r.headers.getSetCookie() : [r.headers.get('set-cookie') || ''];
-  const cookie = list.map((c) => c.split(';')[0]).filter(Boolean).join('; ');
   if (!token) throw new Error('vda: codice non trovato');
-  return { token, cookie };
+  return { token, cookie: intestazioneCookie(barattolo), nomi: [...barattolo.keys()] };
 }
 
 async function vdaDati(sessione, id, daMs, aMs) {
   const r = await fetch(`${VDA_BASE}/str_dataview_get_allparams_data_tbl`, {
     method: 'POST',
-    headers: { 'content-type': 'application/x-www-form-urlencoded', 'x-requested-with': 'XMLHttpRequest', 'x-csrf-token': sessione.token, cookie: sessione.cookie },
+    headers: {
+      'content-type': 'application/x-www-form-urlencoded', 'x-requested-with': 'XMLHttpRequest', 'x-csrf-token': sessione.token, cookie: sessione.cookie,
+      origin: VDA_BASE, referer: `${VDA_BASE}/str_dataview_station/${id}`,
+    },
     body: new URLSearchParams({ id: String(id), aggr: 'hh', from: oraUtc(daMs), to: oraUtc(aMs, true) }).toString(),
   });
-  if (!r.ok) throw new Error(`vda ${r.status}`);
-  return r.json();
+  const testo = await r.text();
+  let json = null;
+  try { json = JSON.parse(testo); } catch { /* sotto */ }
+  if (!r.ok || !Array.isArray(json?.data)) throw new Error(`vda ${r.status}, cookie [${sessione.nomi}]: ${testo.slice(0, 160)}`);
+  return json;
 }
 
 // Righe orarie: [{ ms, t, hs, v (m/s), dir }]. L'ordine delle colonne cambia da stazione a stazione; "--" = manca.
@@ -425,17 +449,20 @@ async function vdaTutte() {
   const sessione = await vdaSessione();
   const ora = Date.now();
   const res = [];
+  let errore = null;
   // A gruppi di 6, per non pesare sul sito regionale.
   for (let i = 0; i < VDA.length; i += 6) {
     res.push(...(await Promise.all(VDA.slice(i, i + 6).map(async (st) => {
       try {
         return vdaStazione(st, vdaRighe(await vdaDati(sessione, st[0], ora - 26 * 3600000, ora)));
-      } catch {
+      } catch (e) {
+        errore ??= String(e.message || e);
         return null;
       }
     }))));
   }
-  return res.filter(Boolean);
+  const stations = res.filter(Boolean);
+  return { stations, error: stations.length ? undefined : errore || `nessuna lettura, cookie [${sessione.nomi}]` };
 }
 
 // ---------- Storia di una stazione, per i grafici ----------
@@ -580,7 +607,7 @@ export default {
         return new Response(JSON.stringify({ id: q.get('h'), ...h }), { headers: { ...cors, 'cache-control': 'public, max-age=600' } });
       }
       if (q.get('p') === '3') {
-        const body3 = JSON.stringify({ updated: new Date().toISOString(), source: 'Centro Funzionale VdA (CC BY 4.0)', stations: await vdaTutte() });
+        const body3 = JSON.stringify({ updated: new Date().toISOString(), source: 'Centro Funzionale VdA (CC BY 4.0)', ...(await vdaTutte()) });
         return new Response(body3, { headers: { ...cors, 'cache-control': 'public, max-age=300' } });
       }
       if (q.get('p') === '2') {
