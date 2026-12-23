@@ -171,28 +171,45 @@ export const ARPA = [
   ],
 ];
 
-// Neve caduta nelle ultime 24 ore, stimata dalla neve al suolo (HS): somma degli aumenti tra una lettura e la successiva
-// (a passi di circa 3 ore, così assestamento e rumore del sensore non gonfiano il totale; aumenti sotto 1 cm ignorati).
-// `punti`: [{ ms: istante in millisecondi, hs: cm }]. Restituisce cm interi, oppure null se i dati non coprono quasi 24 ore.
-export function neve24(punti, passoMs = 3 * 3600000) {
+// Oltre 6 ore una lettura non è più "adesso".
+const FRESCA_MS = 6 * 3600000;
+const fresca = (ms, ora) => ora == null || ms >= ora - FRESCA_MS;
+
+// Neve caduta nelle ultime 24 ore, stimata dalla neve al suolo (HS). Il sensore oscilla di 1-2 cm anche col sereno,
+// quindi: 1) ogni lettura diventa la mediana di quelle entro un'ora e mezza; 2) un salto di oltre 15 cm tra due
+// letture non è una nevicata e si toglie; 3) si sommano solo le salite di almeno 3 cm (l'assestamento non conta).
+// `punti`: [{ ms: istante in millisecondi, hs: cm }]. Restituisce cm interi, oppure null se i dati non coprono
+// quasi 24 ore o, dando `ora`, se l'ultima lettura è vecchia.
+export function neve24(punti, ora = null) {
+  const SALITA = 3, SALTO = 15;
   const v = (Array.isArray(punti) ? punti : []).filter((p) => Number.isFinite(p.ms) && Number.isFinite(p.hs)).sort((a, b) => a.ms - b.ms);
   if (v.length < 2) return null;
   const fine = v[v.length - 1].ms;
   const w = v.filter((p) => p.ms >= fine - 24 * 3600000);
-  if (w.length < 2 || fine - w[0].ms < 20 * 3600000) return null;
-  let tot = 0;
-  let prev = w[0];
-  for (const p of w.slice(1)) {
-    if (p.ms - prev.ms < passoMs - 600000 && p !== w[w.length - 1]) continue;
-    const d = p.hs - prev.hs;
-    if (d >= 1) tot += d;
-    prev = p;
+  if (!fresca(fine, ora) || w.length < 2 || fine - w[0].ms < 20 * 3600000) return null;
+  const lisce = w.map((p) => {
+    const x = w.filter((q) => Math.abs(q.ms - p.ms) <= 1.5 * 3600000).map((q) => q.hs).sort((a, b) => a - b);
+    return (x[(x.length - 1) >> 1] + x[x.length >> 1]) / 2;
+  });
+  let tolto = 0;
+  const serie = lisce.map((h, i) => {
+    if (i && h - lisce[i - 1] > SALTO) tolto += h - lisce[i - 1];
+    return h - tolto;
+  });
+  let tot = 0, min = serie[0], max = serie[0];
+  for (const h of serie) {
+    if (h > max) max = h;
+    else if (max - min >= SALITA ? max - h >= SALITA : h < min) { // salita finita, oppure nuovo minimo
+      if (max - min >= SALITA) tot += max - min;
+      min = max = h;
+    }
   }
+  if (max - min >= SALITA) tot += max - min;
   return Math.round(tot);
 }
 
 // Ultima misura di una stazione SLF (valori ogni 30 minuti; vento in m/s, qui in km/h).
-export function slfStazione([code, nome, alt, lat, lon], righe) {
+export function slfStazione([code, nome, alt, lat, lon], righe, ora = null) {
   const r = Array.isArray(righe) ? righe[righe.length - 1] : null;
   if (!r) return null;
   const kmh = (v) => (num(v) == null ? null : Math.round(num(v) * 36) / 10);
@@ -209,7 +226,7 @@ export function slfStazione([code, nome, alt, lat, lon], righe) {
     gmax: null,
     dir: num(r.DW_30MIN_MEAN),
     snow: num(r.HS),
-    s24: neve24(righe.map((x) => ({ ms: Date.parse(x.measure_date), hs: num(x.HS) }))), // neve caduta nelle ultime 24 h
+    s24: neve24(righe.map((x) => ({ ms: Date.parse(x.measure_date), hs: num(x.HS) })), ora), // neve caduta nelle ultime 24 h
     rain: null,
   };
 }
@@ -219,7 +236,7 @@ async function slfTutte(elenco = SLF) {
     elenco.map(async (st) => {
       try {
         const r = await fetch(`https://measurement-api.slf.ch/public/api/imis/station/${st[0]}/measurements`, { cf: { cacheTtl: 120, cacheEverything: true } });
-        return r.ok ? slfStazione(st, await r.json()) : null;
+        return r.ok ? slfStazione(st, await r.json(), Date.now()) : null;
       } catch {
         return null;
       }
@@ -238,7 +255,7 @@ const SMN = [
 ];
 
 // Ultima riga del CSV a 10 minuti ("..._t_now.csv": separatore ";", ora UTC "gg.mm.aaaa hh:mm", vento in m/s).
-export function smnStazione([code, nome, alt, lat, lon], csv) {
+export function smnStazione([code, nome, alt, lat, lon], csv, ora = null) {
   const righe = String(csv || '').trim().split(/\r?\n/);
   if (righe.length < 2) return null;
   const h = righe[0].split(';');
@@ -267,6 +284,7 @@ export function smnStazione([code, nome, alt, lat, lon], csv) {
         const i = h.indexOf('htoauts0');
         return { ms: mm ? Date.UTC(+mm[3], +mm[2] - 1, +mm[1], +mm[4], +mm[5]) : NaN, hs: i < 0 || c[i] === '' ? NaN : num(c[i]) };
       }),
+      ora,
     ),
     rain: null,
   };
@@ -278,7 +296,7 @@ async function smnTutte() {
       try {
         const id = st[0].toLowerCase();
         const r = await fetch(`https://data.geo.admin.ch/ch.meteoschweiz.ogd-smn/${id}/ogd-smn_${id}_t_now.csv`, { cf: { cacheTtl: 120, cacheEverything: true } });
-        return r.ok ? smnStazione(st, await r.text()) : null;
+        return r.ok ? smnStazione(st, await r.text(), Date.now()) : null;
       } catch {
         return null;
       }
@@ -320,7 +338,10 @@ const LOM_MISURE = 'https://www.dati.lombardia.it/resource/647i-nhxk.json';
 
 // Raggruppa le misure ARPA per stazione. `righe`: [{idsensore, data (ora solare UTC+1), valore, idoperatore}] dalla più recente.
 // Il vento ha due serie: idoperatore 1 = media, 3 = massimo (raffica); la temperatura e la neve solo la media.
-export function lombardiaStazioni(righe) {
+export function lombardiaStazioni(tutte, ora = null) {
+  // Via le letture mancanti (−999, −9999).
+  const righe = (Array.isArray(tutte) ? tutte : []).filter((r) => !(num(r.valore) <= -900));
+  const msDi = (r) => Date.parse(`${String(r.data).slice(0, 19)}Z`) - 3600000; // ora solare UTC+1 -> UTC
   // Serie della neve al suolo per sensore (ora solare UTC+1 -> millisecondi UTC), per calcolare la neve delle ultime 24 h.
   const serie24 = {};
   for (const r of Array.isArray(righe) ? righe : []) {
@@ -329,7 +350,7 @@ export function lombardiaStazioni(righe) {
   }
   const last = new Map(); // "sensore/operatore" -> prima riga (la più recente)
   for (const r of Array.isArray(righe) ? righe : []) {
-    if (r.stato && r.stato !== 'VA') continue;
+    if ((r.stato && r.stato !== 'VA') || !fresca(msDi(r), ora)) continue;
     const k = `${r.idsensore}/${r.idoperatore}`;
     if (!last.has(k)) last.set(k, r);
   }
@@ -356,7 +377,7 @@ export function lombardiaStazioni(righe) {
       gmax: null,
       dir: d ? num(d.valore) : null,
       snow: neve,
-      s24: sN != null ? neve24(serie24[sN]) : null, // neve caduta nelle ultime 24 h (richiede lo storico delle ore precedenti)
+      s24: sN != null ? neve24(serie24[sN], ora) : null, // neve caduta nelle ultime 24 h (richiede lo storico delle ore precedenti)
       rain: null,
     });
   }
@@ -377,7 +398,7 @@ async function lombardiaTutte() {
     const righe = await r.json();
     const storico = r2 && r2.ok ? await r2.json().catch(() => []) : [];
     const visti = new Set(righe.map((y) => `${y.idsensore}|${y.data}|${y.idoperatore}`));
-    return lombardiaStazioni([...righe, ...storico.filter((x) => !visti.has(`${x.idsensore}|${x.data}|${x.idoperatore}`))]);
+    return lombardiaStazioni([...righe, ...storico.filter((x) => !visti.has(`${x.idsensore}|${x.data}|${x.idoperatore}`))], Date.now());
   } catch {
     return [];
   }
@@ -495,7 +516,7 @@ export function vdaRighe(json) {
   return senzaPicchi(righe);
 }
 
-export function vdaStazione([id, nome, alt, lat, lon], righe) {
+export function vdaStazione([id, nome, alt, lat, lon], righe, ora = null) {
   const u = righe[righe.length - 1];
   if (!u) return null;
   return {
@@ -511,7 +532,7 @@ export function vdaStazione([id, nome, alt, lat, lon], righe) {
     gmax: null,
     dir: u.dir,
     snow: u.hs ?? righe.slice(-4).findLast((r) => r.hs != null)?.hs ?? null,
-    s24: neve24(righe.map((r) => ({ ms: r.ms, hs: r.hs ?? NaN }))),
+    s24: neve24(righe.map((r) => ({ ms: r.ms, hs: r.hs ?? NaN })), ora),
     rain: null,
   };
 }
@@ -525,7 +546,7 @@ async function vdaTutte() {
   for (let i = 0; i < VDA.length; i += 6) {
     res.push(...(await Promise.all(VDA.slice(i, i + 6).map(async (st) => {
       try {
-        return vdaStazione(st, vdaRighe(await vdaDati(sessione, st[0], ora - 26 * 3600000, ora)));
+        return vdaStazione(st, vdaRighe(await vdaDati(sessione, st[0], ora - 26 * 3600000, ora)), ora);
       } catch (e) {
         errore ??= String(e.message || e);
         return null;
@@ -553,10 +574,11 @@ export function arpaSerie(testoJson, nome) {
     .sort((a, b) => a.ms - b.ms);
 }
 
-export function arpaStazione([id, nome, alt, lat, lon], { neve, temp, vento = [], dir = [] }) {
+export function arpaStazione([id, nome, alt, lat, lon], { neve, temp, vento = [], dir = [] }, ora = null) {
   const n = senzaPicchi(neve.map((p) => ({ ms: p.ms, hs: p.v })));
   const hs = n.filter((p) => p.hs != null);
-  const ultima = (s) => s[s.length - 1];
+  // Il file copre una settimana: se un sensore si è fermato, la sua ultima lettura non vale come "adesso".
+  const ultima = (s) => (s.length && fresca(s[s.length - 1].ms, ora) ? s[s.length - 1] : undefined);
   const ms = Math.max(ultima(hs)?.ms ?? 0, ultima(temp)?.ms ?? 0);
   if (!ms) return null;
   const v = ultima(vento)?.v;
@@ -572,8 +594,8 @@ export function arpaStazione([id, nome, alt, lat, lon], { neve, temp, vento = []
     gust: null,
     gmax: null,
     dir: ultima(dir)?.v ?? null,
-    snow: ultima(hs)?.hs ?? null,
-    s24: neve24(n.map((p) => ({ ms: p.ms, hs: p.hs ?? NaN }))),
+    snow: ultima(hs) ? Math.max(0, ultima(hs).hs) : null,
+    s24: neve24(n.map((p) => ({ ms: p.ms, hs: p.hs ?? NaN })), ora),
     rain: null,
   };
 }
@@ -587,7 +609,7 @@ async function arpaTutte(gruppo) {
         arpaFile('nivo', st[0]), arpaFile('terma', st[0]),
         st[5] ? arpaFile('velv', st[0]) : [], st[5] ? arpaFile('dirv', st[0]) : [],
       ]);
-      return arpaStazione(st, { neve, temp, vento, dir });
+      return arpaStazione(st, { neve, temp, vento, dir }, Date.now());
     } catch {
       return null;
     }

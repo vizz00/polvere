@@ -36,38 +36,34 @@ export const WIND_LEVELS = [
   { key: '600hPa', h: 4200 },
 ];
 
-/** Serie orarie { speed, dir } del vento alla quota `elev` per il modello `id`. */
+/**
+ * Serie orarie { speed, dir } del vento alla quota `elev` per il modello `id`.
+ * Ora per ora si usano solo i livelli che hanno davvero un valore: Open-Meteo restituisce anche
+ * i livelli che un modello non ha (750 hPa per ECMWF, ICON…), ma pieni di null.
+ */
 export function windAt(h, id, elev) {
-  const sp = (k) => h[`wind_speed_${k}_${id}`];
-  const dr = (k) => h[`wind_direction_${k}_${id}`];
-  // Solo i livelli che il modello ha davvero (alcuni non hanno 750 o 600 hPa).
-  const have = WIND_LEVELS.filter((l) => sp(l.key));
-  const L = have.length ? have : WIND_LEVELS.slice(-2, -1);
-  let lo = L[0];
-  let hi = L[0];
-  if (elev >= L[L.length - 1].h) lo = hi = L[L.length - 1];
-  else if (elev > L[0].h) {
-    const j = L.findIndex((l) => l.h >= elev);
-    lo = L[j - 1];
-    hi = L[j];
-  }
-  const f = hi === lo ? 0 : (elev - lo.h) / (hi.h - lo.h);
-  const sLo = sp(lo.key) || [];
-  const sHi = sp(hi.key) || [];
-  const dLo = dr(lo.key) || [];
-  const dHi = dr(hi.key) || [];
-  // Riserva: se mancano entrambi i livelli (modello senza quel dato) si usa il 700 hPa.
-  const s7 = sp('700hPa') || [];
-  const d7 = dr('700hPa') || [];
+  const levels = WIND_LEVELS.map((l) => ({ h: l.h, sp: h[`wind_speed_${l.key}_${id}`] || [], dr: h[`wind_direction_${l.key}_${id}`] || [] }));
   const n = h.time.length;
   const speed = new Array(n);
   const dir = new Array(n);
   for (let i = 0; i < n; i++) {
-    const a = sLo[i] ?? null;
-    const b = sHi[i] ?? null;
-    speed[i] = a != null && b != null ? a + (b - a) * f : a ?? b ?? s7[i] ?? null;
-    const near = f < 0.5 ? dLo[i] ?? dHi[i] : dHi[i] ?? dLo[i];
-    dir[i] = near ?? d7[i] ?? null;
+    let lo = null; // il livello con un valore subito sotto la quota
+    let hi = null; // e quello subito sopra
+    for (const l of levels) {
+      if (l.sp[i] == null) continue;
+      if (l.h <= elev) lo = l;
+      else if (!hi) hi = l;
+    }
+    lo ??= hi;
+    hi ??= lo;
+    if (!lo) {
+      speed[i] = null;
+      dir[i] = null;
+      continue;
+    }
+    const f = hi === lo ? 0 : (elev - lo.h) / (hi.h - lo.h);
+    speed[i] = lo.sp[i] + (hi.sp[i] - lo.sp[i]) * f;
+    dir[i] = (f < 0.5 ? lo.dr[i] ?? hi.dr[i] : hi.dr[i] ?? lo.dr[i]) ?? null;
   }
   return { speed, dir };
 }
@@ -372,7 +368,34 @@ export function pointNow(point, elev, models = MODELS, now = new Date()) {
       snowing: precip > 0.1 && snowFraction(elev, temp, at('freezing_level_height')) > 0.5,
     },
     last24: last.length ? median(last) : null,
+    // Il modello più nevoso: se anche lui dà zero, un rialzo misurato dalla stazione non è neve caduta.
+    last24Max: last.length ? Math.max(...last) : null,
   };
+}
+
+/**
+ * Neve cumulata del grafico: dentro ogni giorno la mediana del cumulato dei modelli che coprono quel giorno,
+ * poi si riparte dal totale raggiunto. Così a fine giornata coincide con i centimetri della scheda.
+ * (La somma delle mediane ogni 3 ore dava meno: se i modelli mettono la stessa neve in ore diverse, si perde.)
+ */
+export function dailyCumulative(times, perModel) {
+  const out = [];
+  let base = 0;
+  for (let a = 0; a < times.length; ) {
+    let b = a;
+    while (b < times.length && times[b].slice(0, 10) === times[a].slice(0, 10)) b++;
+    // Come nella scheda: conta un modello che copre quasi tutto il giorno (qui la parte mostrata).
+    const need = ((b - a) * MIN_HOURS_PER_DAY) / 24;
+    const full = perModel.map((s) => s.slice(a, b)).filter((s) => s.filter((x) => x != null).length >= need);
+    const cum = full.map((s) => {
+      let c = 0;
+      return s.map((x) => (c += x ?? 0));
+    });
+    for (let k = 0; k < b - a; k++) out.push(base + (median(cum.map((c) => c[k])) ?? 0));
+    base = out[out.length - 1];
+    a = b;
+  }
+  return out;
 }
 
 /**
@@ -442,11 +465,7 @@ export function chartSeries(point, elev, models = MODELS, { step = 3, now = new 
   for (const v of [...vars, 'snow', 'rain']) {
     med[v] = times.map((_, j) => median(ids.map((id) => byModel[id][v][j])));
   }
-  // Neve cumulata: mediana dei totali dei modelli ancora attivi; non scende mai quando un modello finisce.
-  // Neve cumulata: somma delle mediane per passo (non il cumulato di ogni modello): quando un modello
-  // finisce, la mediana non salta e il totale non cambia di colpo.
-  let prev = 0;
-  med.snowTotal = med.snow.map((x) => (prev += x ?? 0));
+  med.snowTotal = dailyCumulative(times, ids.map((id) => byModel[id].snow));
   // Quanti modelli hanno il dato in ogni passo: con meno di 3 la linea mediana è incerta (tratteggiata).
   med.nModels = times.map((_, j) => ids.filter((id) => byModel[id].snow[j] != null).length);
   // Direzione del vento mediana (media circolare) per le frecce.

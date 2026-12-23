@@ -1,10 +1,10 @@
 import { PLACES, BANDS, REGIONS, externalLinks, webcamUrl, WEBCAM_ICON } from './places.js';
 import { roseSvg } from './rose.js';
 import { MODELS, rangeText, roundCm, compass, totalRange } from './snow.js';
-import { loadAdviceForecast, loadForecast, loadDetail, loadSlr, loadClouds, cachedForecast, cachedBand, overviewBand } from './forecast.js';
+import { loadAdviceForecast, loadForecast, loadDetail, loadClouds, cachedForecast, cachedBand, overviewBand } from './forecast.js';
 import { cloudSegments, cloudNear, cloudZones, cloudVerdict, density } from './clouds.js';
 import { cloudCorridor, snowBars, lineChart, precipStrip, scrollCharts, setChartWidth, chartHourAt, chartSlotAt } from './charts.js';
-import { powderDays } from './powder.js';
+import { powderDays, POWDER } from './powder.js';
 import { powderRank } from './rank.js';
 import { loadPrefs, savePrefs } from './storage.js';
 import { mountRadar, unmountRadar } from './radar.js';
@@ -728,8 +728,7 @@ function snowCard(place, { detail = false } = {}) {
   const t = snowTotals(s);
   const days = s.days.slice(0, 10);
   const maxCm = Math.max(10, ...days.map((d) => d.snow?.median ?? 0));
-  const slr = state.slr?.key === `${place.id}|${band}|${place.elevations[band]}` ? state.slr.data : null;
-  const pw = detail ? powderDays([...(s.past || []), ...s.days], place.elevations[band], (s.past || []).length, slr) : [];
+  const pw = detail ? powderDays([...(s.past || []), ...s.days], place.elevations[band], (s.past || []).length) : [];
   const cols = days
     .map((d, i) => {
       const cm = d.snow?.median ?? 0;
@@ -743,7 +742,7 @@ function snowCard(place, { detail = false } = {}) {
         <span class="sc-dn ${isWeekend(d.date) ? 'we' : ''}">${dayNum(d.date)}</span>
         ${detail ? dayIcon(d) : ''}
         ${detail ? `<span class="fc-w" title="${d.wind ? `Vento massimo: ${Math.round(d.wind.speed)} km/h da ${compass(d.wind.dir)}` : ''}">${d.wind ? `${windArrow(d.wind.dir)}${Math.round(d.wind.speed)}` : '–'}</span>` : ''}
-        ${detail ? `<span class="pw-r${p?.carried ? ' pw-carry' : ''}${p?.ratio > 12 ? ' pw-light' : ''}"${p?.ratio ? ` title="Rapporto neve/acqua ${p.ratio}:1${p.carried ? ' (neve del giorno prima)' : ''}"` : ''}>${p?.ratio && (cm >= 1 || p.carried) ? `${p.ratio}:1` : ''}</span>` : ''}
+        ${detail ? `<span class="pw-r${p?.carried ? ' pw-carry' : ''}${p?.ratio >= POWDER.lightRatio ? ' pw-light' : ''}"${p?.ratio ? ` title="Rapporto neve/acqua ${p.ratio}:1${p.carried ? ' (neve del giorno prima)' : ''}"` : ''}>${p?.ratio && (cm >= 1 || p.carried) ? `${p.ratio}:1` : ''}</span>` : ''}
       </a>`;
     })
     .join('');
@@ -764,8 +763,8 @@ function snowCard(place, { detail = false } = {}) {
         <div class="sc-days">${cols}</div>
         ${detail ? `<p class="pw-legend"><span class="pw-k">Polvere · SLR</span>${infoBtn('powder')}</p>${
           state.info.powder
-            ? `<p class="info-text">Il rapporto neve/acqua (SLR) dice quanti cm di neve fa 1 mm d'acqua: 10:1 sono 10 cm per 1 mm. Lo calcoliamo dove nascono i fiocchi, nelle nuvole sopra il posto. Tra −12 e −18 °C crescono stelle di neve leggerissime; più caldo i fiocchi si brinano e pesano. Metodo NOAA (Cobb), massimo 25:1. In grigio, il giorno dopo la nevicata: vale finché vento, caldo e pioggia non rovinano la neve.</p>
-            <div class="slr-scale" aria-label="Scala del rapporto neve/acqua"><span class="slr-heavy"><b>&lt;9</b> pesante</span><span class="slr-mid"><b>9-12</b> media</span><span class="slr-light"><b>&gt;12</b> leggera</span></div>`
+            ? `<p class="info-text">Il rapporto neve/acqua (SLR) dice quanti cm di neve fa 1 mm d'acqua: 10:1 sono 10 cm per 1 mm. Dipende dalla temperatura mentre nevica: da 8:1 vicino a 0 °C a 12:1 sotto −8 °C. È lo stesso usato per calcolare i centimetri. In grigio, il giorno dopo la nevicata: vale finché vento, caldo e pioggia non rovinano la neve.</p>
+            <div class="slr-scale" aria-label="Scala del rapporto neve/acqua"><span class="slr-heavy"><b>&lt;9</b> pesante</span><span class="slr-mid"><b>9-10</b> media</span><span class="slr-light"><b>11-12</b> leggera</span></div>`
             : ''
         }` : ''}
       </div>
@@ -957,13 +956,9 @@ async function ensureDetail(place, band, force = false) {
   // Aggiornando si tengono i grafici vecchi a schermo finché arrivano i nuovi.
   const old = state.detail?.key === key ? state.detail.data : null;
   state.detail = { key, loading: !old, data: old, error: null };
-  // Rapporto neve/acqua dai profili in quota: chiamata a parte, non fa aspettare i grafici.
+  // Nuvole in quota: chiamata a parte, non fa aspettare i grafici.
   loadClouds(place, band, { force }).then((clouds) => {
     state.clouds = { key, data: clouds };
-    if (route().tab === 'posto') render();
-  });
-  loadSlr(place, band, { force }).then((slr) => {
-    state.slr = { key, data: slr };
     if (route().tab === 'posto') render();
   });
   try {
@@ -1046,7 +1041,7 @@ function last24Block(place, band, s) {
   const stt = state.stations;
   const elev = place.elevations[band];
   const data = stt?.data && !stt.data.example ? stt.data.stations : null;
-  const fall = data ? snowFall24(place, data, elev) : null;
+  const fall = data ? snowFall24(place, data, elev, Date.now(), s.last24Max) : null;
   const base = data ? snowDepth(place, data, elev) : null;
   const wait = !stt || stt.loading;
   const row = (icon, label, val, sub, cls = '') =>
@@ -1057,7 +1052,7 @@ function last24Block(place, band, s) {
     <summary><h2 class="st-title">Ultime 24 h</h2>
       <svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></summary>
     <p class="l24-foot"><span>Come si calcola</span>${infoBtn('last24')}</p>
-    ${state.info.last24 ? `<p class="info-text">Misurata: aumento della neve al suolo registrato dalla stazione più vicina a quota simile, sommando i rialzi a passi di 3 ore (l'assestamento non conta, quindi è una stima per difetto se nevica poco o piove). Modelli: neve stimata dalla pioggia e dalla temperatura delle ultime 24 ore, mediana tra i modelli. Fondo: neve al suolo adesso. Se misura e modelli differiscono molto, fidati della misura.</p>` : ''}
+    ${state.info.last24 ? `<p class="info-text">Misurata: aumento della neve al suolo registrato dalla stazione più vicina a quota simile, contando solo i rialzi di almeno 3 cm (l'assestamento non conta, quindi è una stima per difetto se nevica poco o piove). Se per nessun modello è nevicato, il rialzo viene dal vento o dal sensore e si scrive 0. Modelli: neve stimata dalla pioggia e dalla temperatura delle ultime 24 ore, mediana tra i modelli. Fondo: neve al suolo adesso. Se misura e modelli differiscono molto, fidati della misura.</p>` : ''}
     ${row(ICON.snow, 'Misurata', fall ? fall.cm : null, fall ? src(fall) : noStation, fall ? 'l24-main' : 'l24-none')}
     ${row('<path d="M4 18l5-6 4 3 7-9" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>', 'Modelli', s.last24 == null ? null : cmText(s.last24), 'stima')}
     ${row('<path d="M3 20h18M6 20v-6M10 20v-9M14 20v-6M18 20v-4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>', 'Fondo', base && base.cm > 0 ? base.cm : null, base && base.cm > 0 ? src(base) : noStation)}

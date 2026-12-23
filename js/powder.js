@@ -7,6 +7,7 @@
 // caldo dopo la nevicata, zero termico sopra la quota, pioggia.
 
 export const POWDER = {
+  lightRatio: 11, // rapporto neve/acqua da cui la neve è leggera (il massimo della formula è 12)
   levels: [
     { id: 'ottima', min: 20, label: 'Ottima' },
     { id: 'buona', min: 10, label: 'Buona' },
@@ -59,20 +60,20 @@ export function modelScore(days, i, id, elev) {
 
 /**
  * Livello di polvere per ogni giorno di `days` (lista continua: passati + previsione).
- * `slr`: rapporti neve/acqua per data calcolati con il metodo del PDF (js/slr.js); dove
- * manca si usa la stima semplice dalla temperatura alla quota.
+ * `ratio` è il rapporto neve/acqua usato per calcolare i centimetri (snowRatio), così i due numeri coincidono.
+ * Il metodo di Cobb (profili in quota) dava rapporti circa doppi del misurato: a Cervinia, su 9 giorni di neve
+ * tra novembre e dicembre 2026, 150 cm contro 69 misurati; snowRatio ne dà 75.
  */
-export function powderDays(days, elev, from = 0, slr = null) {
+export function powderDays(days, elev, from = 0) {
   const out = days.slice(from).map((day, k) => {
     const i = from + k;
     const scores = Object.keys(day.models).map((id) => modelScore(days, i, id, elev)).filter((v) => v != null);
     const score = median(scores);
     if (score == null) return { date: day.date, level: null, score: null, ratio: null };
     const level = POWDER.levels.find((l) => score >= l.min);
-    // Rapporto neve/acqua del giorno (es. 12 = 12:1): dal metodo del PDF se c'è, altrimenti
-    // mediana dei modelli dalla temperatura mentre nevica.
+    // Rapporto neve/acqua del giorno (es. 10 = 10:1): mediana dei modelli, dalla temperatura mentre nevica.
     const ratios = Object.values(day.models).filter((m) => m.snow >= 0.5 && m.tSnow != null).map((m) => snowRatio(m.tSnow));
-    const ratio = slr?.[day.date] ?? median(ratios);
+    const ratio = median(ratios);
     return { date: day.date, level: level.id, label: level.label, score, ratio: ratio == null ? null : Math.round(ratio) };
   });
   // Il giorno dopo la nevicata il rapporto vale ancora, se la neve non è stata rovinata (livello diverso da "no").

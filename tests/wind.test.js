@@ -39,3 +39,11 @@ test('accumuli: il vento in cresta viene dalla quota della cima', () => {
   assert.equal(d.ridgeWindMax, 45);
   assert.equal(d.transportHours, 24);
 });
+
+test('un livello pieno di null non conta: a 2400 m si interpola tra suolo e 700 hPa', () => {
+  // Così risponde Open-Meteo per ECMWF: il 750 hPa c'è, ma senza valori.
+  const h = hourly(1, { wind_speed_10m: 8, wind_direction_10m: 90, wind_speed_750hPa: null, wind_direction_750hPa: null, wind_speed_700hPa: 83, wind_direction_700hPa: 300 });
+  assert.equal(windAt(h, ID, 2400).speed[0], 53);
+  assert.equal(windAt(h, ID, 2400).dir[0], 300);
+  assert.ok(windAt(h, ID, 2700).speed[0] < 83);
+});
