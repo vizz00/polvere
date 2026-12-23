@@ -111,3 +111,25 @@ test('neve VdA: scarta i salti del sensore, tiene una nevicata vera', async () =
   const nevicata = righe([100, 100, 104, 110, 118, 126, 134, 142, 150, 156, 160, 160, 160, 159]);
   assert.deepEqual(senzaPicchi(nevicata), nevicata);
 });
+
+test('Arpa Piemonte: file orari, pioggia dall’API, gruppi entro il limite del Worker', async () => {
+  const { ARPA, arpaSerie, arpaStazione, arpaPioggia, orario } = await import('../worker/stazioni.js');
+  const file = (nome, valori) => JSON.stringify({ properties: { [nome]: valori } });
+  const neve = arpaSerie(file('nivo', {
+    '2026-12-23T07:00': { value: 64, valid_type: 'OK' },
+    '2026-12-23T08:00': { value: 64, valid_type: 'OK' },
+    '2026-12-23T09:00': { value: null, valid_type: 'MMM' },
+  }), 'nivo');
+  assert.equal(neve.length, 2);
+  const st = ARPA.flat().find((s) => s[0] === '003010900');
+  const s = arpaStazione(st, { neve, temp: [{ ms: neve[1].ms, v: -6.6 }] });
+  assert.equal(s.id, 'arpa-003010900');
+  assert.equal(s.snow, 64);
+  assert.equal(s.ts, '2026-12-23T08:00:00.000Z');
+  const p = arpaPioggia(JSON.stringify({ data: [{ date: '2026-12-20T01:00:00+01:00', cum_rain_1h: 3 }] }));
+  assert.deepEqual(orario(p, p[0].ms), [[p[0].ms / 1000, null, null, 3]]);
+  for (const g of ARPA) assert.ok(g.reduce((n, x) => n + 2 + 2 * x[5], 0) <= 50);
+  const html = historyHtml({ source: 'x', maxDays: 7, points: [[NOW / 1000 - 3600, -2, 60, 1.4]] }, 30, NOW / 1000);
+  assert.match(html, /Precipitazioni/);
+  assert.match(html, /data-sh-days="7" aria-pressed="true"/);
+});

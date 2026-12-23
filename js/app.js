@@ -1028,7 +1028,7 @@ function pointHistory(e) {
   }
   for (const el of plot.querySelectorAll('[data-val]')) {
     const i = +el.dataset.val;
-    el.innerHTML = `<small>${whenText(p[0])}</small> <b>${p[i] == null ? '–' : i === 1 ? fmtT(p[i]) : `${p[i]} cm`}</b>`;
+    el.innerHTML = `<small>${whenText(p[0])}</small> <b>${p[i] == null ? '–' : i === 1 ? fmtT(p[i]) : i === 3 ? `${String(p[i]).replace('.', ',')} mm` : `${p[i]} cm`}</b>`;
   }
 }
 document.addEventListener('pointermove', pointHistory);
@@ -1066,7 +1066,7 @@ function last24Block(place, band, s) {
 
 const stationSource = (id) => {
   const k = String(id).split('-')[0];
-  return { vda: 'Regione Valle d’Aosta', slf: 'SLF', smn: 'MeteoSvizzera', lom: 'ARPA Lombardia' }[k] || 'Dati Meteo Asti';
+  return { vda: 'Regione Valle d’Aosta', slf: 'SLF', smn: 'MeteoSvizzera', lom: 'ARPA Lombardia', arpa: 'Arpa Piemonte' }[k] || 'Dati Meteo Asti';
 };
 
 // Riquadro "Adesso in quota": vento, raffica, temperatura e neve misurati dalle stazioni vicine.

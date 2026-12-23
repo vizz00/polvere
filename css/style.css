@@ -811,6 +811,7 @@ button.st-row { width: 100%; background: none; border: 0; border-bottom: 1px sol
 .sh-area.sh-cold { fill: var(--accent); }
 .sh-line.sh-warm { stroke: var(--warn); }
 .sh-area.sh-warm { fill: var(--warn); }
+.sh-bar { fill: var(--accent); }
 .sh-cursor { stroke: var(--text); stroke-width: 1; }
 .sh-note { margin: 6px 0 0; color: var(--muted); font-size: 11px; }
 .sh-none { margin: 6px 0; font-size: 13px; }
