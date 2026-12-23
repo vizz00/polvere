@@ -409,8 +409,10 @@ export function chartSeries(point, elev, models = MODELS, { step = 3, now = new 
   if (start < 0) start = 0;
   // Allinea all'inizio del passo (00, 03, 06…) così le righe dei giorni cadono sulla mezzanotte.
   start = Math.max(0, start - (Number(h.time[start].slice(11, 13)) % step));
+  // Oggi più i giorni interi successivi: un ultimo giorno a metà darebbe un totale diverso dalla scheda.
+  const end = Math.min(h.time.length, start - Number(h.time[start].slice(11, 13)) + CHART_DAYS * 24);
   const times = [];
-  for (let i = start; i < Math.min(h.time.length, start + CHART_DAYS * 24); i += step) times.push(h.time[i]);
+  for (let i = start; i < end; i += step) times.push(h.time[i]);
   const vars = ['snowTotal', 'snowLine', 'temp', 'wind', 'gust', 'cloud'];
   const byModel = {};
   for (const m of models) {
@@ -425,7 +427,7 @@ export function chartSeries(point, elev, models = MODELS, { step = 3, now = new 
     const out = { snowTotal: [], snowLine: [], temp: [], wind: [], gust: [], cloud: [], snow: [], rain: [] };
     let cum = 0;
     let alive = true;
-    for (let i = start; i < Math.min(h.time.length, start + CHART_DAYS * 24); i += step) {
+    for (let i = start; i < end; i += step) {
       let sn = 0;
       let rn = 0;
       let valid = 0;

@@ -1218,7 +1218,7 @@ function dayPill(id, series, hl) {
 
 function chartBlock(place, band) {
   const d = state.detail;
-  if (!d || d.loading) return '<p class="loading">Caricamento grafici a 10 giorni…</p>';
+  if (!d || d.loading) return '<p class="loading">Caricamento grafici…</p>';
   if (d.error) return `<section class="charts"><div class="notice"><p>${esc(d.error)}</p><button type="button" class="btn" data-retry-detail>Riprova</button></div></section>`;
   const series = d.data.series;
   setChartWidth(chartPx());
@@ -1266,7 +1266,7 @@ function chartBlock(place, band) {
       cur.custom
         ? 'più pieno = nuvola più fitta, per quota (stima) · riga bianca = quota del posto'
         : cur.id === 'snowTotal'
-        ? `<span class="lg-snow"></span> cm ogni 3 ore <span class="lg-hi"></span> modello più nevoso${lastVal != null ? ` · <b>${roundCm(lastVal)} cm</b> in 10 giorni (${hl ? 'modello scelto' : 'mediana'})` : ''}`
+        ? `<span class="lg-snow"></span> cm ogni 3 ore <span class="lg-hi"></span> modello più nevoso${lastVal != null ? ` · <b>${roundCm(lastVal)} cm</b> in 7 giorni (${hl ? 'modello scelto' : 'mediana'})` : ''}`
         : '<span class="lg-snow"></span> neve <span class="lg-rain"></span> pioggia <span class="lg-cloud"></span> nuvole'
     }</p>
   </section>`;
