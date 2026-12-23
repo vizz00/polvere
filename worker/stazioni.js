@@ -112,6 +112,65 @@ const SLF2 = [
   ['JUL2', 'Vairana', 2426, 46.4785, 9.6923],
 ];
 
+// Arpa Piemonte (CC BY 4.0): stazioni con il sensore della neve sopra i 1500 m, in tre gruppi ("?p=4", "?p=5", "?p=6")
+// perché il Worker gratuito fa al massimo 50 richieste per volta.
+// [id sul sito, nome, quota, lat, lon, ha il vento, codice per l'API]
+export const ARPA = [
+  [
+    ['001019900', 'Rifugio Gastaldi (TO)', 2659, 45.2981, 7.1433, 1, '004'],
+    ['001022907', 'Sommeiller (TO)', 2977, 45.1324, 6.8435, 0, 'S5612'],
+    ['001073901', 'Ceresole Villa (TO)', 1581, 45.4403, 7.2108, 0, '348'],
+    ['001074901', 'San Sicario (TO)', 2087, 44.9675, 6.8361, 0, 'S2619'],
+    ['001114902', 'Grange Martina (TO)', 1967, 45.1578, 6.975, 0, 'S4669'],
+    ['001201900', 'Clot della Soma (TO)', 2150, 44.9828, 6.9417, 1, '261'],
+    ['001258900', 'Sauze Cesana (TO)', 1840, 44.8944, 6.9189, 0, '158'],
+    ['001263907', 'Sestriere Banchetta (TO)', 2473, 44.9544, 6.9111, 1, 'S3237'],
+    ['002002900', 'Bocchetta delle Pisse (VC)', 2410, 45.8756, 7.9011, 0, '006'],
+    ['003010900', 'Alpe Devero (VB)', 1634, 46.3161, 8.26, 0, '154'],
+    ['003086900', 'Passo del Moro (VB)', 2820, 45.9969, 7.9764, 1, '007'],
+    ['004001900', 'Acceglio (CN)', 1590, 44.4853, 6.9814, 0, '133'],
+    ['004031901', 'Piaggia (CN)', 1645, 44.0717, 7.7314, 0, '360'],
+    ['004077901', 'Pian Giasset (CN)', 2150, 44.6894, 7.1286, 0, 'S2580'],
+    ['004110901', 'Limone Pancani (CN)', 1885, 44.1618, 7.591, 1, 'S4613'],
+    ['004205900', 'Pian delle Baracche (CN)', 2135, 44.5489, 7.1333, 0, '002'],
+    ['004239900', 'Palanfré (CN)', 1625, 44.1933, 7.4886, 0, 'S2563'],
+  ],
+  [
+    ['001022903', 'Bardonecchia Pian del Sole (TO)', 1576, 45.0643, 6.7042, 1, 'S3238'],
+    ['001026900', 'Colle Barant (TO)', 2294, 44.7744, 7.0606, 1, '003'],
+    ['001114901', 'Rifugio Vaccarone (TO)', 2745, 45.1542, 6.9164, 1, '020'],
+    ['001201902', 'Pragelato - Trampolino a Valle (TO)', 1540, 45.0089, 6.9414, 1, '095'],
+    ['001259900', 'Lago Pilone (TO)', 2280, 45.0022, 6.8761, 0, '008'],
+    ['001282901', 'Lago Dietro la Torre (TO)', 2360, 45.2592, 7.1642, 0, 'S4108'],
+    ['001291901', 'Barcenisio (TO)', 1515, 45.1917, 6.985, 1, '258'],
+    ['003067900', 'Formazza (VB)', 2453, 46.4333, 8.3583, 1, '010'],
+    ['003101901', 'Larecchio (VB)', 1860, 46.2047, 8.4314, 0, '337'],
+    ['004001901', 'Acceglio Collet (CN)', 1984, 44.5208, 6.9077, 0, 'S4062'],
+    ['004038901', 'Gardetta (CN)', 2337, 44.4092, 7.0119, 0, 'S2561'],
+    ['004083900', 'Elva (CN)', 1770, 44.5461, 7.0892, 0, 'S2572'],
+    ['004155904', 'Ormea - Stanti (CN)', 1928, 44.1872, 7.8544, 0, 'S9161'],
+    ['004172902', 'Colle dell\'agnello (CN)', 2685, 44.6808, 6.9786, 1, 'S4063'],
+    ['004248900', 'Colle Lombarda (CN)', 2305, 44.2078, 7.1478, 1, '001'],
+  ],
+  [
+    ['001022905', 'Bardonecchia Pranudin (TO)', 2045, 45.1063, 6.708, 1, '012'],
+    ['001073900', 'Lago Agnel (TO)', 2304, 45.4678, 7.1392, 0, '237'],
+    ['001074900', 'Colle Bercia (TO)', 2200, 44.9211, 6.7831, 1, '257'],
+    ['001175903', 'Chateau Beaulard (TO)', 1831, 45.0262, 6.7538, 0, 'S2960'],
+    ['001232901', 'Le Selle (TO)', 1980, 45.0544, 6.9172, 1, '019'],
+    ['001263900', 'Sestriere (TO)', 2016, 44.9511, 6.8747, 0, '262'],
+    ['001288900', 'Piamprato (TO)', 1555, 45.5569, 7.5731, 1, '239'],
+    ['002149901', 'Camparient (BI)', 1515, 45.7322, 8.085, 1, '344'],
+    ['003086906', 'Macugnaga Rifugio Zamboni (VB)', 2078, 45.9514, 7.9169, 0, 'S4895'],
+    ['003155901', 'Alpe Veglia (VB)', 1750, 46.275, 8.1414, 0, 'S2889'],
+    ['004006900', 'Argentera (CN)', 1680, 44.3953, 6.9394, 0, '298'],
+    ['004053900', 'Castelmagno (CN)', 1755, 44.4, 7.1681, 0, '294'],
+    ['004084900', 'Diga del Chiotas (CN)', 2020, 44.1611, 7.3342, 0, 'S2576'],
+    ['004172900', 'Pontechianale (CN)', 1555, 44.6119, 7.0525, 0, '283'],
+    ['004190900', 'Rifugio Mondovì (CN)', 1760, 44.1917, 7.7322, 1, '309'],
+  ],
+];
+
 // Neve caduta nelle ultime 24 ore, stimata dalla neve al suolo (HS): somma degli aumenti tra una lettura e la successiva
 // (a passi di circa 3 ore, così assestamento e rumore del sensore non gonfiano il totale; aumenti sotto 1 cm ignorati).
 // `punti`: [{ ms: istante in millisecondi, hs: cm }]. Restituisce cm interi, oppure null se i dati non coprono quasi 24 ore.
@@ -480,7 +539,83 @@ async function vdaTutte() {
 // ---------- Storia di una stazione, per i grafici ----------
 const GIORNI = 30;
 
-// Un punto per ora: [secondi, temperatura, neve al suolo]. `punti`: [{ ms, t, hs }].
+const ARPA_FILE = 'https://www.arpa.piemonte.it/rischi_naturali/data/tr';
+const ARPA_API = 'https://utility.arpa.piemonte.it/api_realtime/data_pie';
+
+// File orario del sito Arpa (ore in UTC): [{ ms, v }] senza le letture mancanti ("M") o non valide ("A").
+export function arpaSerie(testoJson, nome) {
+  let dati = null;
+  try { dati = JSON.parse(testoJson)?.properties?.[nome]; } catch { /* file mancante */ }
+  return Object.entries(dati || {})
+    .filter(([, x]) => x && x.value != null && !/^[AM]/.test(x.valid_type || ''))
+    .map(([k, x]) => ({ ms: Date.parse(`${k}Z`), v: num(x.value) }))
+    .filter((p) => Number.isFinite(p.ms) && p.v != null)
+    .sort((a, b) => a.ms - b.ms);
+}
+
+export function arpaStazione([id, nome, alt, lat, lon], { neve, temp, vento = [], dir = [] }) {
+  const n = senzaPicchi(neve.map((p) => ({ ms: p.ms, hs: p.v })));
+  const hs = n.filter((p) => p.hs != null);
+  const ultima = (s) => s[s.length - 1];
+  const ms = Math.max(ultima(hs)?.ms ?? 0, ultima(temp)?.ms ?? 0);
+  if (!ms) return null;
+  const v = ultima(vento)?.v;
+  return {
+    id: `arpa-${id}`,
+    n: nome,
+    alt,
+    lat,
+    lon,
+    ts: new Date(ms).toISOString(),
+    t: ultima(temp)?.v ?? null,
+    avg: v == null ? null : Math.round(v * 36) / 10,
+    gust: null,
+    gmax: null,
+    dir: ultima(dir)?.v ?? null,
+    snow: ultima(hs)?.hs ?? null,
+    s24: neve24(n.map((p) => ({ ms: p.ms, hs: p.hs ?? NaN }))),
+    rain: null,
+  };
+}
+
+const arpaFile = async (grandezza, id) => arpaSerie(await testo(`${ARPA_FILE}/${grandezza}/${id}.geojson`), grandezza);
+
+async function arpaTutte(gruppo) {
+  const res = await Promise.all(gruppo.map(async (st) => {
+    try {
+      const [neve, temp, vento, dir] = await Promise.all([
+        arpaFile('nivo', st[0]), arpaFile('terma', st[0]),
+        st[5] ? arpaFile('velv', st[0]) : [], st[5] ? arpaFile('dirv', st[0]) : [],
+      ]);
+      return arpaStazione(st, { neve, temp, vento, dir });
+    } catch {
+      return null;
+    }
+  }));
+  return res.filter(Boolean);
+}
+
+// Precipitazione dell'ora (mm) dall'API: ultimi 3 giorni circa, con qualche ora di ritardo.
+// (Il file "pluv" del sito dà solo 10 minuti per ora: sommato sarebbe molto più basso del vero.)
+export function arpaPioggia(testoJson) {
+  let righe = [];
+  try { righe = JSON.parse(testoJson)?.data || []; } catch { /* API non disponibile */ }
+  return righe.map((r) => ({ ms: Date.parse(r.date), t: null, hs: null, r: num(r.cum_rain_1h) })).filter((p) => p.r != null);
+}
+
+async function storiaArpa(st) {
+  const [neve, temp, api] = await Promise.all([
+    arpaFile('nivo', st[0]), arpaFile('terma', st[0]),
+    testo(`${ARPA_API}?station_code=${st[6]}&page_size=200&page=1`).catch(() => ''),
+  ]);
+  return [
+    ...senzaPicchi(neve.map((p) => ({ ms: p.ms, t: null, hs: p.v }))),
+    ...temp.map((p) => ({ ms: p.ms, t: p.v, hs: null })),
+    ...arpaPioggia(api),
+  ];
+}
+
+// Un punto per ora: [secondi, temperatura, neve al suolo, mm di precipitazione (solo se c'è)]. `punti`: [{ ms, t, hs, r }].
 export function orario(punti, ora = Date.now()) {
   const da = ora - GIORNI * 86400000;
   const h = new Map();
@@ -490,9 +625,10 @@ export function orario(punti, ora = Date.now()) {
     const x = h.get(k) || [k * 3600, null, null];
     if (p.t != null) x[1] = Math.round(p.t * 10) / 10;
     if (p.hs != null) x[2] = Math.max(0, Math.round(p.hs));
+    if (p.r != null) x[3] = Math.max(0, Math.round(p.r * 10) / 10);
     h.set(k, x);
   }
-  return [...h.values()].sort((a, b) => a[0] - b[0]).filter((x) => x[1] != null || x[2] != null);
+  return [...h.values()].sort((a, b) => a[0] - b[0]).filter((x) => x[1] != null || x[2] != null || x[3] != null);
 }
 
 // CSV con intestazione: restituisce [{ ms, t, hs }] dalle colonne indicate.
@@ -586,7 +722,7 @@ export function astiPunti(testoJson) {
 }
 
 export async function storia(id) {
-  const [, tipo, resto] = /^(vda|smn|slf|lom)-(\w+)$/.exec(id) || [];
+  const [, tipo, resto] = /^(vda|smn|slf|lom|arpa)-(\w+)$/.exec(id) || [];
   if (tipo === 'vda' && VDA.some((s) => String(s[0]) === resto)) {
     const ora = Date.now();
     const righe = vdaRighe(await vdaDati(await vdaSessione(), resto, ora - GIORNI * 86400000, ora));
@@ -594,6 +730,10 @@ export async function storia(id) {
   }
   if (tipo === 'smn' && SMN.some((s) => s[0] === resto)) return { source: 'MeteoSvizzera', points: orario(await storiaSmn(resto.toLowerCase())) };
   if (tipo === 'slf' && [...SLF, ...SLF2].some((s) => s[0] === resto)) return { source: 'SLF', points: orario(await storiaSlf(resto)) };
+  if (tipo === 'arpa') {
+    const st = ARPA.flat().find((s) => s[0] === resto);
+    if (st) return { source: 'Arpa Piemonte (CC BY 4.0)', maxDays: 7, points: orario(await storiaArpa(st)) };
+  }
   if (tipo === 'lom') {
     const st = LOM.find((s) => String(s[0]) === resto);
     if (st) return { source: 'ARPA Lombardia (CC BY 4.0)', points: orario(await storiaLom(st)) };
@@ -621,6 +761,11 @@ export default {
       if (q.get('p') === '3') {
         const body3 = JSON.stringify({ updated: new Date().toISOString(), source: 'Centro Funzionale VdA (CC BY 4.0)', ...(await vdaTutte()) });
         return new Response(body3, { headers: { ...cors, 'cache-control': 'public, max-age=300' } });
+      }
+      const gruppo = ['4', '5', '6'].indexOf(q.get('p'));
+      if (gruppo >= 0) {
+        const body4 = JSON.stringify({ updated: new Date().toISOString(), source: 'Arpa Piemonte (CC BY 4.0)', stations: await arpaTutte(ARPA[gruppo]) });
+        return new Response(body4, { headers: { ...cors, 'cache-control': 'public, max-age=600' } });
       }
       if (q.get('p') === '2') {
         const extra = await slfTutte(SLF2);
