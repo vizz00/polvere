@@ -2,7 +2,6 @@
 // liste di coordinate). Per l'elenco basta una quota per posto (metà, o quella unica):
 // valle e cima si scaricano solo quando si apre il posto (loadDetail), così i dati sono un terzo.
 import { MODELS, HOURLY_VARS, summarizePoint, totalRange, pointNow, chartSeries } from './snow.js';
-import { dailySlr, slrVars, SLR_LEVELS } from './slr.js';
 import { cloudGrid, cloudVars, CLOUD_LEVELS } from './clouds.js';
 
 const API = 'https://api.open-meteo.com/v1/forecast';
@@ -203,15 +202,18 @@ function assemble(points, points2, fetchedAt, stale) {
 
 // ---------- consiglio: molti posti, previsione leggera ----------
 
-const ADVICE_KEY = 'mm.advice.v2';
+const ADVICE_KEY = 'mm.advice.v3';
 try {
+  localStorage.removeItem('mm.advice.v2'); // solo 2 giorni passati
   localStorage.removeItem('mm.advice.v1'); // copia unica per tutti i posti
 } catch {
   /* ignorato */
 }
 const ADVICE_MAX_AGE_MS = 3 * 60 * 60 * 1000; // tre ore: i posti sono tanti, si scarica di rado
 const ADVICE_DAYS = 5;
-const ADVICE_PAST = 2;
+// Gli stessi giorni passati della pagina del posto: con meno, Dove non vedeva gli accumuli
+// su neve caduta qualche giorno prima e i due giudizi non coincidevano.
+const ADVICE_PAST = PAST_DAYS;
 const ADVICE_CHUNK = 12; // posti per richiesta (indirizzo corto, risposta non enorme)
 const ADVICE_TRIES = 3; // tentativi per ogni pezzo, con attesa crescente tra l'uno e l'altro
 const ADVICE_WAIT_MS = [2500, 7000];
@@ -219,6 +221,9 @@ const ADVICE_WAIT_MS = [2500, 7000];
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 // Chiave di un punto del consiglio: dalle coordinate, non dall'id (un pallino aperto cambia id ma non punto).
 const advKey = (p) => `${p.lat},${p.lon},${p.band},${p.elev},${p.ridge}`;
+
+// Due decimali bastano: i posti sono tanti e lo spazio del browser è poco.
+const rounded = (d) => JSON.parse(JSON.stringify(d, (k, v) => (typeof v === 'number' ? Math.round(v * 100) / 100 : v)));
 
 let adviceMemo = null; // { [advKey]: { at, d } }
 
@@ -273,7 +278,7 @@ export async function loadAdviceForecast(places, { force = false } = {}) {
       const at = Date.now();
       chunk.forEach((p, k) => {
         const d = compactPoint(list[k], p.elev, p.ridge);
-        if (d) saved[advKey(p)] = { at, d };
+        if (d) saved[advKey(p)] = { at, d: rounded(d) };
       });
       anyOk = true;
     } catch (err) {
@@ -315,6 +320,11 @@ export async function loadAdviceForecast(places, { force = false } = {}) {
 // ---------- dettaglio di un posto: 10 giorni, una sola quota ----------
 
 const DETAIL_KEY = 'mm.detail.v1';
+try {
+  localStorage.removeItem('mm.slr.v1'); // rapporto neve/acqua dai profili in quota, non più usato
+} catch {
+  /* ignorato */
+}
 const detailMemo = new Map();
 
 // Riassunti delle quote scaricate aprendo un posto (valle e cima): pochi KB l'uno,
@@ -405,61 +415,11 @@ export async function loadDetail(place, band, { force = false } = {}) {
   return out;
 }
 
-// ---------- rapporto neve/acqua (metodo del PDF): profili in quota, solo per il posto aperto ----------
-
-// MeteoSwiss CH2 non dà i livelli in quota, quindi resta fuori.
-const SLR_MODELS = MODELS.filter((m) => m.id !== 'meteoswiss_icon_ch2').map((m) => m.id);
-const SLR_KEY = 'mm.slr.v1';
-
-function slrUrl(point, levels) {
-  const q = new URLSearchParams({
-    latitude: String(point.lat),
-    longitude: String(point.lon),
-    elevation: String(point.elev),
-    hourly: slrVars(levels).join(','),
-    models: SLR_MODELS.join(','),
-    forecast_days: String(DETAIL_DAYS),
-    timezone: 'Europe/Rome',
-  });
-  return `${API}?${q}`;
-}
-
-/**
- * { 'AAAA-MM-GG': rapporto } per il posto alla quota scelta (cache di un'ora).
- * Se Open-Meteo non risponde restituisce {}: l'app usa la stima semplice.
- */
-export async function loadSlr(place, band, { force = false } = {}) {
-  const point = { lat: place.lat, lon: place.lon, elev: place.elevations[band] };
-  const key = slrUrl(point, SLR_LEVELS);
-  let c = null;
-  try {
-    c = JSON.parse(localStorage.getItem(SLR_KEY) || 'null');
-    if (!force && c?.key === key && Date.now() - c.fetchedAt < MAX_AGE_MS) return c.data;
-  } catch {
-    /* ignorato */
-  }
-  // Se va in errore con tutti i livelli si riprova senza 850 e 400 hPa.
-  for (const levels of [SLR_LEVELS, [700, 600, 500]]) {
-    try {
-      const raw = await fetchJson(slrUrl(point, levels));
-      const data = dailySlr(Array.isArray(raw) ? raw[0] : raw, point.elev, SLR_MODELS, levels);
-      try {
-        localStorage.setItem(SLR_KEY, JSON.stringify({ key, fetchedAt: Date.now(), data }));
-      } catch {
-        /* spazio pieno */
-      }
-      return data;
-    } catch (err) {
-      if (!err.server) break; // senza rete riprovare non serve
-    }
-  }
-  // Senza rete: l'ultima copia dello stesso posto, se c'è (altrimenti la stima semplice).
-  return c?.key === key ? c.data : {};
-}
-
 // ---------- strati di nuvole (quota delle nuvole sopra il posto) ----------
 
 const CLOUD_KEY = 'mm.clouds.v1';
+// MeteoSwiss CH2 non dà i livelli in quota, quindi resta fuori.
+const CLOUD_MODELS = MODELS.filter((m) => m.id !== 'meteoswiss_icon_ch2').map((m) => m.id);
 
 function cloudUrl(point, levels) {
   const q = new URLSearchParams({
@@ -467,7 +427,7 @@ function cloudUrl(point, levels) {
     longitude: String(point.lon),
     elevation: String(point.elev),
     hourly: cloudVars(levels).join(','),
-    models: SLR_MODELS.join(','),
+    models: CLOUD_MODELS.join(','),
     forecast_days: String(DETAIL_DAYS),
     timezone: 'Europe/Rome',
   });
@@ -489,7 +449,7 @@ export async function loadClouds(place, band, { force = false } = {}) {
   for (const levels of [CLOUD_LEVELS, [850, 700, 600, 500]]) {
     try {
       const raw = await fetchJson(cloudUrl(point, levels));
-      const data = cloudGrid((Array.isArray(raw) ? raw[0] : raw)?.hourly, SLR_MODELS, levels);
+      const data = cloudGrid((Array.isArray(raw) ? raw[0] : raw)?.hourly, CLOUD_MODELS, levels);
       try {
         localStorage.setItem(CLOUD_KEY, JSON.stringify({ key, fetchedAt: Date.now(), data }));
       } catch {

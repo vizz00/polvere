@@ -3,8 +3,8 @@
 //
 // Il bollettino valanghe ha l'ultima parola: un posto in pericolo (✕, grado 4-5) non viene mai consigliato;
 // con attenzione (▲, es. grado 3) al massimo "con cautela". Il testo non dice mai "sicuro".
-import { powderDays } from './powder.js';
-import { distKm, minutesAgo } from './stations.js';
+import { powderDays, POWDER } from './powder.js';
+import { nearestSnow } from './stations.js';
 import { PRESETS, DRIVE_FROM_LEGNANO, LEGNANO } from './presets.js';
 
 export const ADVICE = {
@@ -19,7 +19,7 @@ export const ADVICE = {
   stationBelow: 300, // m: stazione più bassa del posto di così: il fondo in alto è più grosso, mai "no" per il fondo
   windNo: 60, // km/h alla quota del posto: oltre, meglio di no (impianti chiusi, creste impraticabili)
   gustNo: 90, // km/h di raffica
-  stationKm: 9, // stazione più lontana di così: altro versante
+  basePast: 2, // giorni passati la cui neve si toglie dalla misura per stimare il fondo vecchio
   freshLifts: 10, // polvere (cm) che alza di un gradino un fondo scarso
   windStrong: 40, // km/h alla quota del posto
   driveMinPerKm: 1.2, // minuti di guida per km in linea d'aria (strade di montagna): Legnano-Engelberg 141 km = ~2h50 (reale 2h44), Legnano-Cervinia 106 km = ~2h07
@@ -108,7 +108,7 @@ export function judgeDay(entry, i, home = null) {
   // Neve.
   if (pw?.score >= 4 || snow >= ADVICE.dayMin) {
     const q = pw?.label ? pw.label.toLowerCase() : '';
-    const soft = pw?.ratio >= 12 ? ', leggera' : '';
+    const soft = pw?.ratio >= POWDER.lightRatio ? ', leggera' : '';
     reasons.push(snow >= ADVICE.dayMin ? `+${cm(snow)} cm${q && q !== 'niente polvere' ? `, polvere ${q}${soft}` : ''}` : `polvere ${q}`);
   } else if (!sb) reasons.push('niente neve nuova, nessuna stazione vicina');
   if (sb) reasons.push(`fondo ${Math.round(sb.cm)} cm (${sb.name}, ${Math.round(sb.alt)} m)`);
@@ -124,7 +124,7 @@ export function judgeDay(entry, i, home = null) {
   // Fondo vecchio: neve misurata meno quella caduta negli ultimi giorni passati.
   const all3 = [...past, ...summary.days];
   const fresh3 = sum(all3.slice(Math.max(0, past.length + i - 2), past.length + i + 1).map(snowOf));
-  const oldBase = sb ? Math.max(0, sb.cm - sum(past.map(snowOf))) : null;
+  const oldBase = sb ? Math.max(0, sb.cm - sum(past.slice(-ADVICE.basePast).map(snowOf))) : null;
   const thin = oldBase != null && oldBase < ADVICE.thinBase && fresh3 >= ADVICE.thinFresh;
   if (thin && status !== 'chiusa') flag('tanta neve fresca su fondo sottile');
 
@@ -162,7 +162,7 @@ export function judgeDay(entry, i, home = null) {
   const fmt = (a) => `${a[0]}, ${a[1]}, ${a[2]}`;
   const plus = (a) => `${a[0]} + ${a[1]} + ${a[2]}`;
   const windWord = wind == null ? '' : wind >= ADVICE.windNo ? 'molto forte' : wind >= ADVICE.windStrong ? 'forte' : wind >= 20 ? 'moderato' : 'debole';
-  const q = pw?.label && pw.score >= 4 ? `polvere ${pw.label.toLowerCase()}${pw.ratio >= 12 ? ', leggera' : ''}` : '';
+  const q = pw?.label && pw.score >= 4 ? `polvere ${pw.label.toLowerCase()}${pw.ratio >= POWDER.lightRatio ? ', leggera' : ''}` : '';
   const facts = {
     snow: `${snow3} cm in 3 giorni (${plus(snows)})${q ? ` · ${q}` : ''}`,
     wind: `fino a ${Math.round(windTop)} km/h (${fmt(winds)})${windWord ? ` · oggi ${windWord}` : ''}`,
@@ -222,7 +222,16 @@ export function stormSummary(entries) {
   const lines = [];
 
   const snowyIdx = perDay.map((v, i) => (v >= ADVICE.dayMin ? i : -1)).filter((i) => i >= 0);
-  const near = snowyIdx.filter((i) => i < ADVICE.days);
+  let near = snowyIdx.filter((i) => i < ADVICE.days);
+  // Neve solo in pochi posti: la mediana resta sotto soglia, i giorni si leggono dal posto più colpito.
+  let local = false;
+  let amount = perDay;
+  if (!near.length && top.total >= ADVICE.stormMin) {
+    local = true;
+    amount = dates.map((_, i) => snowOf(top.e.summary.days[i]));
+    const most = Math.max(...amount.slice(0, ADVICE.days));
+    near = amount.slice(0, ADVICE.days).map((v, i) => (v >= Math.min(ADVICE.dayMin, most) ? i : -1)).filter((i) => i >= 0);
+  }
   let headline;
   if (top.total < ADVICE.stormMin) {
     headline = 'Nessuna nevicata importante nei prossimi giorni';
@@ -230,9 +239,14 @@ export function stormSummary(entries) {
   } else {
     const from = near[0];
     const to = near[near.length - 1];
-    const best = near.reduce((b, i) => (perDay[i] > perDay[b] ? i : b), near[0]);
-    headline = from === to ? `Neve ${dayLabel(dates[from], from)}` : `Neve da ${dayLabel(dates[from], from)} a ${dayLabel(dates[to], to)}`;
-    lines.push(`Giorno più nevoso: ${dayLabel(dates[best], best)}, circa ${cm(perDay[best])} cm (mediana tra i posti). Il più colpito è ${top.name}, circa ${cm(top.total)} cm in 3 giorni.`);
+    const best = near.reduce((b, i) => (amount[i] > amount[b] ? i : b), near[0]);
+    const what = local ? 'Neve solo in alcuni posti,' : 'Neve';
+    headline = from === to ? `${what} ${dayLabel(dates[from], from)}` : `${what} da ${dayLabel(dates[from], from)} a ${dayLabel(dates[to], to)}`;
+    lines.push(
+      local
+        ? `Il più colpito è ${top.name}, circa ${cm(top.total)} cm in 3 giorni. In quasi tutti gli altri poca o nessuna neve fresca.`
+        : `Giorno più nevoso: ${dayLabel(dates[best], best)}, circa ${cm(perDay[best])} cm (mediana tra i posti). Il più colpito è ${top.name}, circa ${cm(top.total)} cm in 3 giorni.`
+    );
     // Come cade: temperatura e vento del posto più colpito, nel giorno più nevoso.
     const day = top.e.summary.days[best];
     const bits = [];
@@ -304,17 +318,10 @@ export function advicePlaces(places, presets, slug) {
 }
 
 /**
- * Fondo misurato: la stazione con neve al suolo entro 9 km, tra quelle con la quota più vicina al posto.
- * Le letture a 0 si ignorano (spesso sensori in cresta spazzati dal vento), le stazioni ferme da più di 6 ore pure.
+ * Fondo misurato: la stessa stazione della pagina del posto (quota simile); se non c'è,
+ * quella con la quota più vicina entro 9 km, sullo stesso versante.
  */
 export function stationBase(place, stations, elev, now = Date.now()) {
-  const ok = (stations || [])
-    .filter((st) => st.snow != null && st.snow > 0 && distKm(place, st) <= ADVICE.stationKm)
-    .filter((st) => {
-      const m = minutesAgo(st.ts, now);
-      return m != null && m <= 360;
-    })
-    .sort((a, b) => Math.abs(a.alt - elev) - Math.abs(b.alt - elev));
-  const st = ok[0];
+  const st = nearestSnow(place, stations || [], elev, now) || nearestSnow(place, stations || [], elev, now, { maxDiff: Infinity });
   return st ? { cm: st.snow, name: st.n || st.name || 'stazione', alt: st.alt } : null;
 }

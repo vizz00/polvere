@@ -1,10 +1,10 @@
 import { PLACES, BANDS, REGIONS, externalLinks, webcamUrl, WEBCAM_ICON } from './places.js';
 import { roseSvg } from './rose.js';
 import { MODELS, rangeText, roundCm, compass, totalRange } from './snow.js';
-import { loadAdviceForecast, loadForecast, loadDetail, loadSlr, loadClouds, cachedForecast, cachedBand, overviewBand } from './forecast.js';
+import { loadAdviceForecast, loadForecast, loadDetail, loadClouds, cachedForecast, cachedBand, overviewBand } from './forecast.js';
 import { cloudSegments, cloudNear, cloudZones, cloudVerdict, density } from './clouds.js';
 import { cloudCorridor, snowBars, lineChart, precipStrip, scrollCharts, setChartWidth, chartHourAt, chartSlotAt } from './charts.js';
-import { powderDays } from './powder.js';
+import { powderDays, POWDER } from './powder.js';
 import { powderRank } from './rank.js';
 import { loadPrefs, savePrefs } from './storage.js';
 import { mountRadar, unmountRadar } from './radar.js';
@@ -333,9 +333,8 @@ function windowSection(place, band, selDay = null) {
   // A scomparsa: chiusa di solito; aperta se l'utente l'ha lasciata aperta o se arriva toccando un giorno.
   const open = state.prefs.windowsOpen || (selDay && openDays.has(`${place.id}|${selDay}`));
   return `<details class="windows" data-windows ${open ? 'open' : ''}>
-    <summary><h2>Prossimi 3 giorni <span class="muted small">a ${place.elevations[band]} m</span></h2>
+    <summary><span class="sec-t"><h2>Prossimi 3 giorni</h2>${infoBtn('window')}<span class="muted small">${place.elevations[band]} m</span></span>
       <svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></summary>
-    <p class="pw-legend win-how"><span class="pw-k">Come funziona</span>${infoBtn('window')}</p>
     ${state.info.window ? windowHelp() : ''}
     <ol class="win-list">${items}</ol>
     <div class="aspect-pick"><span class="muted small">I tuoi versanti</span><div class="aspects">${picker}</div></div>
@@ -479,7 +478,7 @@ function renderAdvice() {
         <summary><span class="adv-name">${esc(x.name)}${x.near ? ' <span class="adv-near" title="Meno di 1h45 di macchina da casa">vicino</span>' : ''}</span>
           <span class="adv-sum">${advCm(sm.snow3)} cm in 3 giorni · <span class="${sm.windStrong ? 'hot' : ''}">${esc(sm.windWord)}</span> · ${esc(sm.bulletin)}</span>
           <svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></summary>
-        <div class="adv-body"><span class="adv-facts">${rows}</span>${flags}${open}</div>
+        <div class="adv-body"><span class="adv-facts">${rows}</span>${flags}<p class="adv-legend">Tra parentesi: due giorni prima, il giorno prima e il giorno scelto.</p>${open}</div>
       </details></li>`;
     };
     const group = ([key, title, cls]) => {
@@ -489,7 +488,7 @@ function renderAdvice() {
       const rest = list.slice(SHOW[key]);
       const k = `adv|${key}|${day.date}`;
       const more = rest.length
-        ? `<details class="adv-more" data-open-key="${k}" ${openDays.has(k) ? 'open' : ''}><summary>${head.length ? `Altri ${rest.length}` : `Vedi i ${rest.length} posti`}</summary><ul>${rest.map(item).join('')}</ul></details>`
+        ? `<details class="adv-more" data-open-key="${k}" ${openDays.has(k) ? 'open' : ''}><summary>${head.length ? `Altri ${rest.length}` : rest.length === 1 ? 'Vedi il posto' : `Vedi i ${rest.length} posti`}</summary><ul>${rest.map(item).join('')}</ul></details>`
         : '';
       return `<section class="adv-group ${cls}"><h3>${title} <span class="adv-count">${list.length}</span></h3>${head.length ? `<ul>${head.map(item).join('')}</ul>` : ''}${more}</section>`;
     };
@@ -500,7 +499,6 @@ function renderAdvice() {
       : '';
     body = `${stale}${partial}${storm}
       <div class="adv-days" role="tablist" aria-label="Giorno">${tabs}</div>
-      <p class="adv-legend">Tra parentesi neve e vento di due giorni prima, del giorno prima e del giorno scelto.</p>
       ${ADVICE_GROUPS.map(group).join('')}${none}
       <p class="adv-note">Giudizio su neve e meteo, non un via libera: leggi sempre il bollettino valanghe e valuta sul posto. Vengono considerati i posti della mappa e quelli che hai aggiunto, a quota metà. Previsione aggiornata ${timeAgo(a.data.fetchedAt)}.</p>
       ${homeBlock()}`;
@@ -728,8 +726,7 @@ function snowCard(place, { detail = false } = {}) {
   const t = snowTotals(s);
   const days = s.days.slice(0, 10);
   const maxCm = Math.max(10, ...days.map((d) => d.snow?.median ?? 0));
-  const slr = state.slr?.key === `${place.id}|${band}|${place.elevations[band]}` ? state.slr.data : null;
-  const pw = detail ? powderDays([...(s.past || []), ...s.days], place.elevations[band], (s.past || []).length, slr) : [];
+  const pw = detail ? powderDays([...(s.past || []), ...s.days], place.elevations[band], (s.past || []).length) : [];
   const cols = days
     .map((d, i) => {
       const cm = d.snow?.median ?? 0;
@@ -743,7 +740,7 @@ function snowCard(place, { detail = false } = {}) {
         <span class="sc-dn ${isWeekend(d.date) ? 'we' : ''}">${dayNum(d.date)}</span>
         ${detail ? dayIcon(d) : ''}
         ${detail ? `<span class="fc-w" title="${d.wind ? `Vento massimo: ${Math.round(d.wind.speed)} km/h da ${compass(d.wind.dir)}` : ''}">${d.wind ? `${windArrow(d.wind.dir)}${Math.round(d.wind.speed)}` : '–'}</span>` : ''}
-        ${detail ? `<span class="pw-r${p?.carried ? ' pw-carry' : ''}${p?.ratio > 12 ? ' pw-light' : ''}"${p?.ratio ? ` title="Rapporto neve/acqua ${p.ratio}:1${p.carried ? ' (neve del giorno prima)' : ''}"` : ''}>${p?.ratio && (cm >= 1 || p.carried) ? `${p.ratio}:1` : ''}</span>` : ''}
+        ${detail ? `<span class="pw-r${p?.carried ? ' pw-carry' : ''}${p?.ratio >= POWDER.lightRatio ? ' pw-light' : ''}"${p?.ratio ? ` title="Rapporto neve/acqua ${p.ratio}:1${p.carried ? ' (neve del giorno prima)' : ''}"` : ''}>${p?.ratio && (cm >= 1 || p.carried) ? `${p.ratio}:1` : ''}</span>` : ''}
       </a>`;
     })
     .join('');
@@ -764,8 +761,8 @@ function snowCard(place, { detail = false } = {}) {
         <div class="sc-days">${cols}</div>
         ${detail ? `<p class="pw-legend"><span class="pw-k">Polvere · SLR</span>${infoBtn('powder')}</p>${
           state.info.powder
-            ? `<p class="info-text">Il rapporto neve/acqua (SLR) dice quanti cm di neve fa 1 mm d'acqua: 10:1 sono 10 cm per 1 mm. Lo calcoliamo dove nascono i fiocchi, nelle nuvole sopra il posto. Tra −12 e −18 °C crescono stelle di neve leggerissime; più caldo i fiocchi si brinano e pesano. Metodo NOAA (Cobb), massimo 25:1. In grigio, il giorno dopo la nevicata: vale finché vento, caldo e pioggia non rovinano la neve.</p>
-            <div class="slr-scale" aria-label="Scala del rapporto neve/acqua"><span class="slr-heavy"><b>&lt;9</b> pesante</span><span class="slr-mid"><b>9-12</b> media</span><span class="slr-light"><b>&gt;12</b> leggera</span></div>`
+            ? `<p class="info-text">Il rapporto neve/acqua (SLR) dice quanti cm di neve fa 1 mm d'acqua: 10:1 sono 10 cm per 1 mm. Dipende dalla temperatura mentre nevica: da 8:1 vicino a 0 °C a 12:1 sotto −8 °C. È lo stesso usato per calcolare i centimetri. In grigio, il giorno dopo la nevicata: vale finché vento, caldo e pioggia non rovinano la neve.</p>
+            <div class="slr-scale" aria-label="Scala del rapporto neve/acqua"><span class="slr-heavy"><b>&lt;9</b> pesante</span><span class="slr-mid"><b>9-10</b> media</span><span class="slr-light"><b>11-12</b> leggera</span></div>`
             : ''
         }` : ''}
       </div>
@@ -940,7 +937,7 @@ const CHARTS = [
   { id: 'temp', help: "Temperatura dell'aria alla quota scelta. Pillola sotto il giorno: minima / massima.", label: 'Temperatura', unit: '°C', ref: 0, step: (r) => (r <= 40 ? 5 : 10), tick: (v) => `${v}°` },
   { id: 'cloud', help: "Parte di cielo coperta.", label: 'Nuvole', unit: '%', min: 0, max: 100, step: () => 25, tick: (v) => `${v}%` },
   { id: 'cloudBase', help: "Il corridoio azzurro è la fascia di quota occupata dalle nuvole (bordo alto = cima, bordo basso = base), ogni 3 ore. Il colore cambia con la quota: pieno dove la nuvola è fitta (aria satura), trasparente dove è rada, vuoto dove l'aria è asciutta. La riga bianca è la quota del posto: corridoio sotto la riga = sei sopra le nuvole; riga dentro il corridoio = sei nelle nuvole; corridoio sopra la riga = nuvole sopra di te; niente corridoio = cielo libero. Toccando una colonna lo leggi a parole. Stima dall'umidità ai livelli in quota dei modelli (uno ogni 500-1000 m): indicativa.", label: 'Quota nuvole', unit: 'm', custom: true },
-  { id: 'snowLine', help: "Sopra questa quota cade neve, sotto piove.", label: 'Quota neve', unit: 'm', ref: 'elev', step: (r) => (r <= 3000 ? 500 : 1000), tick: (v) => (v >= 1000 ? `${(v / 1000).toFixed(1).replace('.0', '')}k` : `${v}`) },
+  { id: 'snowLine', help: "Sopra questa quota cade neve, sotto piove.", label: 'Quota neve', unit: 'm', ref: 'elev', step: (r) => (r <= 3000 ? 500 : 1000), tick: (v) => `${v}` },
 ];
 const WIND_BANDS = [
   { from: 0, to: 20, label: 'debole', cls: 'b-light' },
@@ -957,13 +954,9 @@ async function ensureDetail(place, band, force = false) {
   // Aggiornando si tengono i grafici vecchi a schermo finché arrivano i nuovi.
   const old = state.detail?.key === key ? state.detail.data : null;
   state.detail = { key, loading: !old, data: old, error: null };
-  // Rapporto neve/acqua dai profili in quota: chiamata a parte, non fa aspettare i grafici.
+  // Nuvole in quota: chiamata a parte, non fa aspettare i grafici.
   loadClouds(place, band, { force }).then((clouds) => {
     state.clouds = { key, data: clouds };
-    if (route().tab === 'posto') render();
-  });
-  loadSlr(place, band, { force }).then((slr) => {
-    state.slr = { key, data: slr };
     if (route().tab === 'posto') render();
   });
   try {
@@ -1046,7 +1039,7 @@ function last24Block(place, band, s) {
   const stt = state.stations;
   const elev = place.elevations[band];
   const data = stt?.data && !stt.data.example ? stt.data.stations : null;
-  const fall = data ? snowFall24(place, data, elev) : null;
+  const fall = data ? snowFall24(place, data, elev, Date.now(), s.last24Max) : null;
   const base = data ? snowDepth(place, data, elev) : null;
   const wait = !stt || stt.loading;
   const row = (icon, label, val, sub, cls = '') =>
@@ -1054,10 +1047,9 @@ function last24Block(place, band, s) {
   const src = (x) => `${esc(stationName(x.name))} · ${x.alt} m · ${Math.round(x.km)} km`;
   const noStation = wait ? 'cerco una stazione…' : 'nessuna stazione vicina';
   return `<details class="last24" data-last24 ${state.prefs.last24Open === false ? '' : 'open'}>
-    <summary><h2 class="st-title">Ultime 24 h</h2>
+    <summary><span class="sec-t"><h2 class="st-title">Ultime 24 h</h2>${infoBtn('last24')}</span>
       <svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></summary>
-    <p class="l24-foot"><span>Come si calcola</span>${infoBtn('last24')}</p>
-    ${state.info.last24 ? `<p class="info-text">Misurata: aumento della neve al suolo registrato dalla stazione più vicina a quota simile, sommando i rialzi a passi di 3 ore (l'assestamento non conta, quindi è una stima per difetto se nevica poco o piove). Modelli: neve stimata dalla pioggia e dalla temperatura delle ultime 24 ore, mediana tra i modelli. Fondo: neve al suolo adesso. Se misura e modelli differiscono molto, fidati della misura.</p>` : ''}
+    ${state.info.last24 ? `<p class="info-text">Misurata: aumento della neve al suolo registrato dalla stazione più vicina a quota simile, contando solo i rialzi di almeno 3 cm (l'assestamento non conta, quindi è una stima per difetto se nevica poco o piove). Se per nessun modello è nevicato, il rialzo viene dal vento o dal sensore e si scrive 0. Modelli: neve stimata dalla pioggia e dalla temperatura delle ultime 24 ore, mediana tra i modelli. Fondo: neve al suolo adesso. Se misura e modelli differiscono molto, fidati della misura.</p>` : ''}
     ${row(ICON.snow, 'Misurata', fall ? fall.cm : null, fall ? src(fall) : noStation, fall ? 'l24-main' : 'l24-none')}
     ${row('<path d="M4 18l5-6 4 3 7-9" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>', 'Modelli', s.last24 == null ? null : cmText(s.last24), 'stima')}
     ${row('<path d="M3 20h18M6 20v-6M10 20v-9M14 20v-6M18 20v-4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>', 'Fondo', base && base.cm > 0 ? base.cm : null, base && base.cm > 0 ? src(base) : noStation)}
@@ -1226,7 +1218,7 @@ function dayPill(id, series, hl) {
 
 function chartBlock(place, band) {
   const d = state.detail;
-  if (!d || d.loading) return '<p class="loading">Caricamento grafici a 10 giorni…</p>';
+  if (!d || d.loading) return '<p class="loading">Caricamento grafici…</p>';
   if (d.error) return `<section class="charts"><div class="notice"><p>${esc(d.error)}</p><button type="button" class="btn" data-retry-detail>Riprova</button></div></section>`;
   const series = d.data.series;
   setChartWidth(chartPx());
@@ -1235,7 +1227,9 @@ function chartBlock(place, band) {
   const elev = d.data.elev;
   const ref = cur.ref === 'elev' ? { value: elev, label: `quota ${elev} m` } : cur.ref === 0 ? { value: 0, label: '0 °C' } : null;
   const clouds = state.clouds?.key === `${place.id}|${band}|${place.elevations[band]}` ? state.clouds.data : null;
-  const chart = cur.id === 'cloudBase' ? (clouds ? cloudCorridor(series.times, clouds, { elev }) : '<p class="loading">Caricamento nuvole in quota…</p>') : cur.id === 'snowTotal' ? snowBars(series, { highlight: hl, color: snowColor }) : lineChart(series, {
+  // Stesso totale (e arrotondamento) delle barre in cima alla pagina; per oggi solo le ore rimaste.
+  const dayTotal = (d) => (hl || d === series.times[0].slice(0, 10) ? null : roundCm(summaryOf(place, band)?.days.find((q) => q.date === d)?.snow?.median ?? null));
+  const chart = cur.id === 'cloudBase' ? (clouds ? cloudCorridor(series.times, clouds, { elev }) : '<p class="loading">Caricamento nuvole in quota…</p>') : cur.id === 'snowTotal' ? snowBars(series, { highlight: hl, color: snowColor, total: dayTotal }) : lineChart(series, {
     pill: dayPill(cur.id, series, hl),
     key: cur.id,
     label: cur.label,
@@ -1261,9 +1255,10 @@ function chartBlock(place, band) {
       ${models.map((m) => `<option value="${m.id}" ${m.id === hl ? 'selected' : ''}>${m.label}</option>`).join('')}
     </select></label>`;
   return `<section class="charts">
+    <div class="sec-t"><h2 class="st-title">Grafici</h2>${infoBtn('chart')}</div>
     <div class="chips scroll" role="tablist" aria-label="Grafico" data-keep-scroll="chart-tabs">${tabs}</div>
     ${state.info.chart ? `<p class="chart-help">${esc(cur.help)}</p>` : ''}
-    <div class="chart-bar">${infoBtn('chart')}${cur.custom ? '' : pick}<span class="chart-legend"${cur.id === 'snowTotal' || cur.custom ? ' hidden' : ''}><span class="lg-med${hl ? ' lg-hl' : ''}"></span>${
+    <div class="chart-bar">${cur.custom ? '' : pick}<span class="chart-legend"${cur.id === 'snowTotal' || cur.custom ? ' hidden' : ''}><span class="lg-med${hl ? ' lg-hl' : ''}"></span>${
       hl ? esc(MODELS.find((m) => m.id === hl).label) : 'mediana'
     } · <span class="lg-model"></span> singoli modelli</span></div>
     ${scrollCharts(chart, cur.id === 'snowTotal' || cur.custom ? '' : precipStrip(series, { highlight: hl }))}
@@ -1271,7 +1266,7 @@ function chartBlock(place, band) {
       cur.custom
         ? 'più pieno = nuvola più fitta, per quota (stima) · riga bianca = quota del posto'
         : cur.id === 'snowTotal'
-        ? `<span class="lg-snow"></span> neve ogni 3 ore <span class="lg-hi"></span> modello più nevoso${lastVal != null ? ` · <b>${roundCm(lastVal)} cm</b> in 10 giorni (${hl ? 'modello scelto' : 'mediana'})` : ''}`
+        ? `<span class="lg-snow"></span> cm ogni 3 ore <span class="lg-hi"></span> modello più nevoso${lastVal != null ? ` · <b>${roundCm(lastVal)} cm</b> in 7 giorni (${hl ? 'modello scelto' : 'mediana'})` : ''}`
         : '<span class="lg-snow"></span> neve <span class="lg-rain"></span> pioggia <span class="lg-cloud"></span> nuvole'
     }</p>
   </section>`;
@@ -1442,13 +1437,23 @@ function keepScroll() {
       const el = app.querySelector(`[data-keep-scroll="${k}"]`);
       if (el) el.scrollLeft = x;
     }
+    showChartTab();
   };
+}
+
+// La categoria scelta dei grafici resta sempre in vista, anche riaprendo la pagina.
+function showChartTab() {
+  const tab = app.querySelector('.charts [role="tab"][aria-selected="true"]');
+  const row = tab?.parentElement;
+  if (!row) return;
+  const l = tab.offsetLeft - row.offsetLeft;
+  if (l < row.scrollLeft || l + tab.offsetWidth > row.scrollLeft + row.clientWidth) row.scrollLeft = l - (row.clientWidth - tab.offsetWidth) / 2;
 }
 
 let lastHash = null;
 function render() {
   // Su un'altra pagina si riparte dall'inizio; sulla stessa si resta fermi.
-  const restore = location.hash === lastHash ? keepScroll() : () => {};
+  const restore = location.hash === lastHash ? keepScroll() : showChartTab;
   lastHash = location.hash;
   renderRoute();
   restore();
@@ -1563,6 +1568,13 @@ app.addEventListener('click', (e) => {
   }
   const inf = e.target.closest('[data-info]');
   if (inf) {
+    e.preventDefault(); // dentro il titolo di una sezione non la apre né la chiude
+    const box = inf.closest('summary')?.parentElement;
+    if (box && !box.open) {
+      // Sezione chiusa: si apre, altrimenti la spiegazione resterebbe nascosta.
+      state.info = { ...state.info, [inf.dataset.info]: true };
+      return setPrefs(box.matches('[data-last24]') ? { last24Open: true } : { windowsOpen: true });
+    }
     state.info = { ...state.info, [inf.dataset.info]: !state.info[inf.dataset.info] };
     return render();
   }

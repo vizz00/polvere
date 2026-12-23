@@ -109,3 +109,43 @@ test('nearStations: a Cervinia non entra la stazione di Zermatt (altro Paese, al
   assert.deepEqual(names, ['a']);
   assert.equal(nearStations({ ...cervinia, region: 'CH' }, [zer], NOW).length, 1);
 });
+
+test('neve24: oscillazioni e salti del sensore non sono neve; lettura vecchia = null', () => {
+  const H = 3600000, t0 = Date.UTC(2026, 11, 22, 14);
+  const pts = (s) => s.split(' ').map((v, i) => ({ ms: t0 + i * H, hs: +v }));
+  // Letture vere del 23/12, giorno senza neve: Alpe Devero e Valgrisenche Menthieu (salto da 19 a 45).
+  assert.equal(neve24(pts('69 66 68 66 66 67 68 69 68 65 65 65 64 65 66 65 66 63 64 64 64 65 63 63 64')), 0);
+  assert.equal(neve24(pts('36 40 35 32 33 35 34 36 32 29 29 31 28 23 25 26 29 27 26 19 45 45 45 45 45')), 0);
+  const nevicata = pts('50 50 51 53 56 60 63 65 68 70 70 69 69 68 68 68 67 67 67 67 66 66 66 66 66');
+  assert.equal(neve24(nevicata), 20);
+  assert.equal(neve24(nevicata, t0 + 25 * H), 20);
+  assert.equal(neve24(nevicata, t0 + 40 * H), null);
+});
+
+test('snowFall24: se nessun modello vede neve il rialzo non conta', () => {
+  const now = Date.UTC(2026, 11, 23, 12);
+  const s = [{ id: 'a', n: 'a', alt: 2600, lat: 45.94, lon: 7.66, ts: new Date(now).toISOString(), s24: 9 }];
+  const p = { lat: 45.936, lon: 7.631 };
+  assert.equal(snowFall24(p, s, 2500, now, 0.1).cm, 0);
+  assert.equal(snowFall24(p, s, 2500, now, 3).cm, 9);
+  assert.equal(snowFall24(p, s, 2500, now).cm, 9);
+});
+
+import { snowDepth, nearestSnow } from '../js/stations.js';
+import { stationBase } from '../js/advice.js';
+test('fondo: una stazione fuori scala rispetto alle vicine non si usa; Dove e pagina del posto scelgono la stessa', () => {
+  const now = Date.UTC(2026, 11, 23, 12);
+  const mk = (n, alt, lat, lon, snow) => ({ id: n, n, alt, lat, lon, snow, ts: new Date(now).toISOString() });
+  const l = [mk('Piccolo San Bernardo', 2183, 45.69, 6.9, 241), mk('Les Suches', 2090, 45.7, 6.94, 37), mk('Grande Tête', 2430, 45.6837, 6.9159, 80)];
+  const p = { lat: 45.713, lon: 6.95, region: 'IT-23' };
+  assert.equal(nearestSnow(p, l, 2200, now).n, 'Les Suches');
+  assert.equal(stationBase(p, l, 2200, now).name, snowDepth(p, l, 2200, now).name);
+  assert.equal(stationBase(p, l, 2900, now).name, 'Grande Tête'); // nessuna a quota simile: la più vicina di quota
+});
+
+test('arpaStazione: la neve ferma da giorni non passa per attuale', async () => {
+  const { arpaStazione, ARPA } = await import('../worker/stazioni.js');
+  const ora = Date.UTC(2026, 11, 23, 12), H = 3600000;
+  const s = arpaStazione(ARPA[0][0], { neve: [{ ms: ora - 31 * H, v: 65 }], temp: [{ ms: ora - H, v: -3 }] }, ora);
+  assert.deepEqual([s.snow, s.s24, s.t], [null, null, -3]);
+});

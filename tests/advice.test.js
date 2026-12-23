@@ -50,6 +50,13 @@ test('senza neve: nessuna nevicata importante', () => {
   const w = [win('aperta'), win('aperta'), win('aperta')];
   assert.match(stormSummary([entry('A', [0, 0, 0], w)]).headline, /Nessuna nevicata/);
 });
+test('neve in un solo posto: la mediana è zero ma il riassunto non si rompe', () => {
+  const w = [win('aperta'), win('aperta'), win('aperta')];
+  const s = stormSummary([entry('A', [0, 9, 0], w), entry('B', [0, 0, 0], w), entry('C', [0, 0, 0], w)]);
+  assert.match(s.headline, /solo in alcuni posti, domani/);
+  assert.match(s.lines[0], /A, circa 9 cm/);
+  assert.match(stormSummary([entry('A', [2, 2, 2], w), entry('B', [0, 0, 0], w)]).headline, /solo in alcuni posti/);
+});
 test('buildAdvice: tre gruppi e ordine', () => {
   const w = [win('aperta'), win('aperta'), win('aperta')];
   const a = buildAdvice([entry('A', [10, 0, 0], w), entry('B', [30, 0, 0], w), entry('C', [30, 0, 0], [win('chiusa'), win('aperta'), win('aperta')])]);

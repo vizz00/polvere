@@ -65,24 +65,51 @@ export function nearStations(place, stations, now = Date.now()) {
   return [...high, ...withSnow].sort((a, b) => a.alt - b.alt);
 }
 
-// Neve al suolo (fondo) per il posto: stazione entro MAX_KM che la misura, la più vicina come quota e distanza.
-export function snowDepth(place, stations, elev, now = Date.now()) {
-  const c = stations
-    .filter((s) => s.snow != null && minutesAgo(s.ts, now) != null && minutesAgo(s.ts, now) <= 360)
+const isFresh = (s, now) => { const m = minutesAgo(s.ts, now); return m != null && m <= 360; };
+
+// Stazioni con una neve al suolo credibile: più del doppio (e almeno 60 cm in più) delle vicine a quota simile
+// vuol dire sensore sbagliato o neve accumulata dal vento, comunque non il fondo della zona.
+let believed = { list: null, now: 0, out: [] };
+export function believableSnow(stations, now = Date.now()) {
+  if (believed.list === stations && Math.abs(now - believed.now) < 60000) return believed.out;
+  const all = stations.filter((s) => s.snow != null && s.snow > 0 && isFresh(s, now));
+  const out = all.filter((s) => {
+    const v = all.filter((x) => x !== s && Math.abs(x.alt - s.alt) <= 400 && distKm(s, x) <= 15).map((x) => x.snow).sort((a, b) => a - b);
+    if (v.length < 2) return true;
+    const m = (v[(v.length - 1) >> 1] + v[v.length >> 1]) / 2;
+    return !(s.snow > 2 * m && s.snow - m > 60);
+  });
+  believed = { list: stations, now, out };
+  return out;
+}
+
+// La stazione con neve al suolo più adatta al posto, per quota e distanza (entro MAX_KM, stesso versante).
+// Le letture a 0 si ignorano: di solito sono sensori spazzati dal vento o senza dato.
+export function nearestSnow(place, stations, elev, now = Date.now(), { maxDiff = 250 } = {}) {
+  return believableSnow(stations, now)
     .map((s) => ({ s, km: distKm(place, s) }))
-    .filter((x) => x.km <= MAX_KM && sameSide(place, x.s, x.km) && Math.abs(x.s.alt - elev) <= 250) // la neve cambia molto con la quota: stazione a quota simile
-    .sort((a, b) => Math.abs(a.s.alt - elev) + a.km * 50 - (Math.abs(b.s.alt - elev) + b.km * 50))[0];
-  return c ? { cm: Math.max(0, Math.round(c.s.snow)), name: c.s.n, alt: Math.round(c.s.alt), km: c.km } : null;
+    .filter((x) => x.km <= MAX_KM && sameSide(place, x.s, x.km) && Math.abs(x.s.alt - elev) <= maxDiff)
+    .sort((a, b) => Math.abs(a.s.alt - elev) + a.km * 50 - (Math.abs(b.s.alt - elev) + b.km * 50))[0]?.s || null;
+}
+
+// Neve al suolo (fondo) per il posto: la neve cambia molto con la quota, quindi solo stazioni a quota simile.
+export function snowDepth(place, stations, elev, now = Date.now()) {
+  const s = nearestSnow(place, stations, elev, now);
+  return s ? { cm: Math.max(0, Math.round(s.snow)), name: s.n, alt: Math.round(s.alt), km: distKm(place, s) } : null;
 }
 
 // Neve caduta nelle ultime 24 ore misurata (aumento della neve al suolo): stazione vicina a quota simile che la fornisce.
-export function snowFall24(place, stations, elev, now = Date.now()) {
+// `modelsMax`: neve del modello più nevoso nelle stesse ore. Se nessun modello vede neve, il rialzo viene
+// dal vento o dal sensore e non si conta.
+export function snowFall24(place, stations, elev, now = Date.now(), modelsMax = null) {
   const c = stations
-    .filter((s) => s.s24 != null && minutesAgo(s.ts, now) != null && minutesAgo(s.ts, now) <= 360)
+    .filter((s) => s.s24 != null && isFresh(s, now))
     .map((s) => ({ s, km: distKm(place, s) }))
     .filter((x) => x.km <= MAX_KM && sameSide(place, x.s, x.km) && Math.abs(x.s.alt - elev) <= 400)
     .sort((a, b) => Math.abs(a.s.alt - elev) + a.km * 50 - (Math.abs(b.s.alt - elev) + b.km * 50))[0];
-  return c ? { cm: Math.max(0, Math.round(c.s.s24)), name: c.s.n, alt: Math.round(c.s.alt), km: c.km } : null;
+  if (!c) return null;
+  const dry = modelsMax != null && modelsMax < 0.5;
+  return { cm: dry ? 0 : Math.max(0, Math.round(c.s.s24)), name: c.s.n, alt: Math.round(c.s.alt), km: c.km };
 }
 
 // "2026-12-09 17:44:31" (ora locale, Dati Meteo Asti) o ISO in UTC (SLF) -> minuti fa

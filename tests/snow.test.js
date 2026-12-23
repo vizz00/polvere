@@ -81,3 +81,24 @@ test('raffiche in quota stimate dal vento medio', () => {
   assert.deepEqual(gustAt([20, 30], [40, 40], 3000), [60, 60]);
   assert.deepEqual(gustAt([20], [40], 1000), [20]);
 });
+
+import { dailyCumulative, chartSeries } from '../js/snow.js';
+import { MODELS } from '../js/snow.js';
+test('neve cumulata del grafico: a fine giornata coincide con la mediana dei totali del giorno', () => {
+  const times = Array.from({ length: 16 }, (_, i) => `2026-12-${23 + Math.floor(i / 8)}T${String((i % 8) * 3).padStart(2, '0')}:00`);
+  const at = (k, cm) => times.map((_, i) => (i === k ? cm : 0));
+  // Tre modelli, stessa neve in ore diverse; il terzo finisce dopo il primo giorno.
+  const c = dailyCumulative(times, [at(1, 10), at(3, 10), at(5, 10).map((x, i) => (i > 7 ? null : x))]);
+  assert.equal(c[7], 10);
+  assert.equal(c[15], 10);
+  assert.ok(c.every((x, i) => !i || x >= c[i - 1]));
+});
+
+test('grafici: oggi più sei giorni interi, senza un ultimo giorno a metà', () => {
+  const time = Array.from({ length: 240 }, (_, i) => new Date(Date.UTC(2026, 11, 23, i)).toISOString().slice(0, 16));
+  const id = MODELS[0].id;
+  const h = { time, [`precipitation_${id}`]: time.map(() => 0), [`temperature_2m_${id}`]: time.map(() => -5) };
+  const s = chartSeries({ hourly: h, utc_offset_seconds: 0 }, 1400, MODELS, { now: new Date('2026-12-23T15:20:00Z') });
+  assert.equal(new Set(s.times.map((t) => t.slice(0, 10))).size, 7);
+  assert.equal(s.times.at(-1), '2026-12-29T21:00');
+});
