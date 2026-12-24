@@ -1,7 +1,7 @@
 // Stazioni meteo in tempo reale: riquadro "Adesso in quota" nella pagina del posto.
 // Dati: Dati Meteo Asti (CC BY 2.5 IT), Centro Funzionale VdA (CC BY 4.0), SLF, ARPA Lombardia, Arpa Piemonte (CC BY 4.0) e MeteoSvizzera, letti da un piccolo servizio (worker/stazioni.js).
 // L'indirizzo va scritto anche in index.html (Content-Security-Policy, connect-src).
-export const STATIONS_URL = 'https://crimson-fog-a5fa.riccardovizzolini0.workers.dev/';
+export const STATIONS_URL = 'https://crimson-fog-a5fa.polvere-meteo.workers.dev/';
 const MAX_KM = 9; // oltre si rischia di prendere l'altro versante (es. Gornergrat da Cervinia, 12 km)
 
 const rad = (d) => (d * Math.PI) / 180;
