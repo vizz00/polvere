@@ -1,6 +1,7 @@
 // Schermata Radar: mappa Windy inserita (gratis), con previsione che va avanti
 // fino a ~10 giorni e il radar delle ultime ore. Pulsanti rapidi per gli strati
 // che servono in montagna, ognuno con una spiegazione breve.
+import { esc } from './esc.js';
 
 const CENTER = [45.92, 7.75]; // tra Cervino e Monte Rosa, se non ci sono preferiti
 const ZOOM = 9;
@@ -47,9 +48,6 @@ const LAYERS = [
 ];
 
 let s = null; // stato della schermata montata
-
-const esc = (t) =>
-  String(t).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 
 function readPref(key, fallback) {
   try {

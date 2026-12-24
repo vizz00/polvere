@@ -28,7 +28,9 @@ La neve alla quota è stimata da precipitazione, temperatura e zero termico (lim
 | File | Cosa fa |
 |---|---|
 | `index.html`, `css/style.css` | pagina e stile |
-| `js/app.js` | schermate e navigazione |
+| `js/app.js` | schermate, navigazione e tocchi |
+| `js/state.js`, `js/ui.js`, `js/esc.js`, `js/pull.js` | stato condiviso, pezzi comuni (date, icone, colori), testi resi innocui, trascina per aggiornare |
+| `js/advice-view.js`, `js/window-view.js`, `js/stations-view.js`, `js/place-charts.js` | scheda Dove e sezioni della pagina del posto: prossimi 3 giorni, stazioni, grafici |
 | `js/places.js` | posti iniziali, quote, regioni, link esterni |
 | `js/addplace.js`, `js/myplaces.js`, `js/geo.js`, `css/addplace.css` | pagina Aggiungi posto, salvataggio dei posti aggiunti, quote proposte e zona valanghe |
 | `js/leaflet-loader.js` | carica la mappa Leaflet solo quando serve |

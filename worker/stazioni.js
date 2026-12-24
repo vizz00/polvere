@@ -2,7 +2,8 @@
 // e le restituisce all'app in formato compatto, con i permessi (CORS) che il sito originale non dà.
 // Dati: Dati Meteo Asti (CC BY 2.5 IT), Centro Funzionale Regione Valle d'Aosta (CC BY 4.0), SLF,
 // ARPA Lombardia (CC BY 4.0), MeteoSvizzera (dati aperti OGD, citare la fonte).
-// Richieste: "/" stazioni adesso; "?p=2" altre SLF; "?p=3" Valle d'Aosta; "?h=<id>" storia di una stazione.
+// Richieste: "/" stazioni adesso; "?p=2" altre SLF e Piemonte; "?p=3" Valle d'Aosta; "?p=4", "5", "6" Arpa Piemonte; "?h=<id>" storia di una stazione.
+// Le risposte si tengono in memoria qualche minuto, per non pesare sui siti di origine.
 const SORGENTE = 'https://maps.datimeteoasti.it/api/mapStations';
 // Rettangolo delle zone che interessano: Alpi Marittime/Cozie/Graie, Valle d'Aosta, Valsesia, Ossola.
 const AREA = { latMin: 44.0, latMax: 46.65, lonMin: 6.55, lonMax: 8.95 }; // Alpi occidentali e centrali (VdA, Piemonte, Ossola)
@@ -45,7 +46,7 @@ export function compatta(json) {
 }
 
 // Stazioni svizzere SLF (IMIS) vicino ai posti: [codice, nome, quota, lat, lon]. Fonte: SLF.
-// Max ~40: il piano gratuito di Cloudflare permette 50 richieste per chiamata.
+// Con le altre fonti di "/" fanno 40 richieste: il piano gratuito di Cloudflare ne permette 50 per chiamata.
 const SLF = [
   ['ARO1', 'La Cassorte', 3300, 46.0354, 7.4353],
   ['ARO2', 'Les Fontanesses', 2847, 46.0288, 7.4459],
@@ -53,7 +54,6 @@ const SLF = [
   ['BED1', 'Lucendro', 2963, 46.5389, 8.5195],
   ['BED3', 'Cassinello', 2101, 46.4912, 8.5219],
   ['BEL2', 'Belalp', 2554, 46.3948, 7.9742],
-  ['BER1', 'Lagalb', 2956, 46.4315, 10.0236],
   ['BIN4', 'Schapleralpa', 2354, 46.3482, 8.2090],
   ['BOG1', 'Martschenspitz', 2688, 46.3283, 8.4600],
   ['BOV1', 'Pointe de Boveire', 3211, 45.9945, 7.2399],
@@ -66,14 +66,10 @@ const SLF = [
   ['GOR2', 'Gornergratsee', 2953, 45.9872, 7.7836],
   ['HTR1', 'Chilchalphorn', 3040, 46.5334, 9.1541],
   ['HTR3', 'Unter Surettasee', 2200, 46.5365, 9.3485],
-  ['JUL1', 'Piz Bardella', 2838, 46.4823, 9.7029],
-  ['LAG1', 'Lagrev', 3085, 46.4489, 9.7331],
-  ['LAG3', 'Materdell', 2300, 46.4245, 9.6978],
   ['MES1', 'Piz Pian Grand', 2688, 46.4175, 9.1557],
   ['MES2', 'Pian Grand', 2384, 46.4140, 9.1603],
   ['OBW1', 'Sidelhorn', 2733, 46.5498, 8.3084],
   ['OBW3', 'Mällige', 2194, 46.5079, 8.3545],
-  ['OFE1', 'Piz Dora', 2949, 46.6051, 10.3061],
   ['SAA1', 'Platthorn', 3245, 46.1663, 7.8613],
   ['SAA4', 'Gibidum', 2680, 46.1245, 7.9055],
   ['SAA5', 'Mälliga', 2952, 46.1275, 7.9814],
@@ -89,6 +85,11 @@ const SLF = [
 // Seconda parte delle stazioni SLF (richiesta "?p=2"): il piano gratuito di Cloudflare permette 50 richieste per chiamata,
 // quindi l'app chiede il Worker due volte e unisce i risultati. Aggiunte per le località svizzere (neve al suolo).
 const SLF2 = [
+  ['BER1', 'Lagalb', 2956, 46.4315, 10.0236],
+  ['JUL1', 'Piz Bardella', 2838, 46.4823, 9.7029],
+  ['LAG1', 'Lagrev', 3085, 46.4489, 9.7331],
+  ['LAG3', 'Materdell', 2300, 46.4245, 9.6978],
+  ['OFE1', 'Piz Dora', 2949, 46.6051, 10.3061],
   ['BED4', 'Sabbioni', 2305, 46.5256, 8.4964],
   ['GOS3', 'Gütsch', 2209, 46.6564, 8.6070],
   ['URS2', 'Giltnasen', 2169, 46.5868, 8.5139],
@@ -112,8 +113,8 @@ const SLF2 = [
   ['JUL2', 'Vairana', 2426, 46.4785, 9.6923],
 ];
 
-// Arpa Piemonte (CC BY 4.0): stazioni con il sensore della neve sopra i 1500 m, in tre gruppi ("?p=4", "?p=5", "?p=6")
-// perché il Worker gratuito fa al massimo 50 richieste per volta.
+// Arpa Piemonte (CC BY 4.0): stazioni con il sensore della neve sopra i 1500 m, in gruppi ("?p=4", "?p=5", "?p=6", l'ultimo insieme a "?p=2")
+// perché il Worker gratuito fa al massimo 50 richieste per volta: qui ogni gruppo ne usa al massimo 40 (2 per stazione, 4 con il vento).
 // [id sul sito, nome, quota, lat, lon, ha il vento, codice per l'API]
 export const ARPA = [
   [
@@ -132,8 +133,6 @@ export const ARPA = [
     ['004031901', 'Piaggia (CN)', 1645, 44.0717, 7.7314, 0, '360'],
     ['004077901', 'Pian Giasset (CN)', 2150, 44.6894, 7.1286, 0, 'S2580'],
     ['004110901', 'Limone Pancani (CN)', 1885, 44.1618, 7.591, 1, 'S4613'],
-    ['004205900', 'Pian delle Baracche (CN)', 2135, 44.5489, 7.1333, 0, '002'],
-    ['004239900', 'Palanfré (CN)', 1625, 44.1933, 7.4886, 0, 'S2563'],
   ],
   [
     ['001022903', 'Bardonecchia Pian del Sole (TO)', 1576, 45.0643, 6.7042, 1, 'S3238'],
@@ -146,9 +145,6 @@ export const ARPA = [
     ['003067900', 'Formazza (VB)', 2453, 46.4333, 8.3583, 1, '010'],
     ['003101901', 'Larecchio (VB)', 1860, 46.2047, 8.4314, 0, '337'],
     ['004001901', 'Acceglio Collet (CN)', 1984, 44.5208, 6.9077, 0, 'S4062'],
-    ['004038901', 'Gardetta (CN)', 2337, 44.4092, 7.0119, 0, 'S2561'],
-    ['004083900', 'Elva (CN)', 1770, 44.5461, 7.0892, 0, 'S2572'],
-    ['004155904', 'Ormea - Stanti (CN)', 1928, 44.1872, 7.8544, 0, 'S9161'],
     ['004172902', 'Colle dell\'agnello (CN)', 2685, 44.6808, 6.9786, 1, 'S4063'],
     ['004248900', 'Colle Lombarda (CN)', 2305, 44.2078, 7.1478, 1, '001'],
   ],
@@ -165,9 +161,16 @@ export const ARPA = [
     ['003155901', 'Alpe Veglia (VB)', 1750, 46.275, 8.1414, 0, 'S2889'],
     ['004006900', 'Argentera (CN)', 1680, 44.3953, 6.9394, 0, '298'],
     ['004053900', 'Castelmagno (CN)', 1755, 44.4, 7.1681, 0, '294'],
-    ['004084900', 'Diga del Chiotas (CN)', 2020, 44.1611, 7.3342, 0, 'S2576'],
     ['004172900', 'Pontechianale (CN)', 1555, 44.6119, 7.0525, 0, '283'],
     ['004190900', 'Rifugio Mondovì (CN)', 1760, 44.1917, 7.7322, 1, '309'],
+  ],
+  [
+    ['004205900', 'Pian delle Baracche (CN)', 2135, 44.5489, 7.1333, 0, '002'],
+    ['004239900', 'Palanfré (CN)', 1625, 44.1933, 7.4886, 0, 'S2563'],
+    ['004155904', 'Ormea - Stanti (CN)', 1928, 44.1872, 7.8544, 0, 'S9161'],
+    ['004083900', 'Elva (CN)', 1770, 44.5461, 7.0892, 0, 'S2572'],
+    ['004038901', 'Gardetta (CN)', 2337, 44.4092, 7.0119, 0, 'S2561'],
+    ['004084900', 'Diga del Chiotas (CN)', 2020, 44.1611, 7.3342, 0, 'S2576'],
   ],
 ];
 
@@ -471,7 +474,7 @@ export async function vdaSessione() {
   if (!r.ok) throw new Error(`vda ${r.status}`);
   const token = /X-CSRF-Token['"]\s*,\s*['"]([^'"]+)/i.exec(await r.text())?.[1];
   if (!token) throw new Error('vda: codice non trovato');
-  return { token, cookie: intestazioneCookie(barattolo), nomi: [...barattolo.keys()] };
+  return { token, cookie: intestazioneCookie(barattolo) };
 }
 
 async function vdaDati(sessione, id, daMs, aMs) {
@@ -486,7 +489,7 @@ async function vdaDati(sessione, id, daMs, aMs) {
   const testo = await r.text();
   let json = null;
   try { json = JSON.parse(testo); } catch { /* sotto */ }
-  if (!r.ok || !Array.isArray(json?.data)) throw new Error(`vda ${r.status}, cookie [${sessione.nomi}]: ${testo.slice(0, 160)}`);
+  if (!r.ok || !Array.isArray(json?.data)) throw new Error(`vda ${r.status}: risposta non valida`);
   return json;
 }
 
@@ -541,20 +544,19 @@ async function vdaTutte() {
   const sessione = await vdaSessione();
   const ora = Date.now();
   const res = [];
-  let errore = null;
   // A gruppi di 6, per non pesare sul sito regionale.
   for (let i = 0; i < VDA.length; i += 6) {
     res.push(...(await Promise.all(VDA.slice(i, i + 6).map(async (st) => {
       try {
         return vdaStazione(st, vdaRighe(await vdaDati(sessione, st[0], ora - 26 * 3600000, ora)), ora);
       } catch (e) {
-        errore ??= String(e.message || e);
+        console.error(e);
         return null;
       }
     }))));
   }
   const stations = res.filter(Boolean);
-  return { stations, error: stations.length ? undefined : errore || `nessuna lettura, cookie [${sessione.nomi}]` };
+  return { stations, error: stations.length ? undefined : "Valle d'Aosta: nessuna lettura" };
 }
 
 // ---------- Storia di una stazione, per i grafici ----------
@@ -769,39 +771,75 @@ export async function storia(id) {
 
 export { SLF, SLF2, VDA };
 
+// ---------- Memoria delle risposte ----------
+// Due livelli: la memoria di questo server (si svuota quando Cloudflare lo spegne) e la cache di Cloudflare, dove è attiva.
+// Si tengono solo le risposte riuscite, mai gli errori.
+const memoria = new Map(); // chiave -> { fino: istante di scadenza, testo }
+const MEMORIA_MAX = 60;
+
+export async function ricorda(chiave, secondi, leggi, { ora = Date.now(), cache = globalThis.caches?.default } = {}) {
+  const m = memoria.get(chiave);
+  if (m && m.fino > ora) return { testo: m.testo, resta: Math.ceil((m.fino - ora) / 1000), da: 'memoria' };
+  const url = `https://stazioni.invalid/v12/${encodeURIComponent(chiave)}`;
+  const salvata = await cache?.match(url).catch(() => null);
+  const fino = Number(salvata?.headers.get('x-fino'));
+  if (fino > ora) {
+    const testo = await salvata.text();
+    metti(chiave, { fino, testo });
+    return { testo, resta: Math.ceil((fino - ora) / 1000), da: 'cache' };
+  }
+  const dati = await leggi();
+  const testo = JSON.stringify(dati);
+  if (dati.error) return { testo, resta: 0, da: 'fonte' };
+  metti(chiave, { fino: ora + secondi * 1000, testo });
+  await cache?.put(url, new Response(testo, { headers: { 'cache-control': `public, max-age=${secondi}`, 'x-fino': String(ora + secondi * 1000) } })).catch(() => {});
+  return { testo, resta: secondi, da: 'fonte' };
+}
+function metti(chiave, voce) {
+  memoria.delete(chiave);
+  memoria.set(chiave, voce);
+  if (memoria.size > MEMORIA_MAX) memoria.delete(memoria.keys().next().value); // via la più vecchia
+}
+
+// Pagine delle stazioni: quanti secondi si tengono e come si leggono.
+const PAGINE = {
+  1: [60, async () => {
+    const r = await fetch(SORGENTE, { cf: { cacheTtl: 60, cacheEverything: true }, headers: { accept: 'application/json' } });
+    if (!r.ok) throw new Error(`sorgente ${r.status}`);
+    const asti = compatta(await r.json());
+    const [slf, lom, smn] = await Promise.all([slfTutte(), lombardiaTutte(), smnTutte()]);
+    return { source: 'Dati Meteo Asti (CC BY 2.5 IT); SLF; ARPA Lombardia (CC BY 4.0); MeteoSvizzera', stations: [...asti, ...slf, ...lom, ...smn] };
+  }],
+  2: [120, async () => ({ source: 'SLF; Arpa Piemonte (CC BY 4.0)', stations: (await Promise.all([slfTutte(SLF2), arpaTutte(ARPA[3])])).flat() })],
+  3: [600, async () => ({ source: 'Centro Funzionale VdA (CC BY 4.0)', ...(await vdaTutte()) })],
+  4: [600, async () => ({ source: 'Arpa Piemonte (CC BY 4.0)', stations: await arpaTutte(ARPA[0]) })],
+  5: [600, async () => ({ source: 'Arpa Piemonte (CC BY 4.0)', stations: await arpaTutte(ARPA[1]) })],
+  6: [600, async () => ({ source: 'Arpa Piemonte (CC BY 4.0)', stations: await arpaTutte(ARPA[2]) })],
+};
+
 export default {
   async fetch(req) {
-    const cors = { 'access-control-allow-origin': '*', 'access-control-allow-methods': 'GET', 'content-type': 'application/json; charset=utf-8' };
-    if (req.method === 'OPTIONS') return new Response(null, { headers: cors });
+    const testate = { 'access-control-allow-origin': '*', 'access-control-allow-methods': 'GET', 'content-type': 'application/json; charset=utf-8', 'x-content-type-options': 'nosniff' };
+    const errore = (status, error) => new Response(JSON.stringify({ error }), { status, headers: { ...testate, 'cache-control': 'no-store' } });
+    if (req.method === 'OPTIONS') return new Response(null, { headers: testate });
+    if (req.method !== 'GET') return errore(405, 'solo GET');
     try {
       const q = new URL(req.url).searchParams;
+      let r;
       if (q.has('h')) {
-        const h = await storia(q.get('h'));
-        if (!h) return new Response(JSON.stringify({ error: 'stazione sconosciuta' }), { status: 404, headers: cors });
-        return new Response(JSON.stringify({ id: q.get('h'), ...h }), { headers: { ...cors, 'cache-control': 'public, max-age=600' } });
+        const id = q.get('h');
+        r = await ricorda(`h:${id}`, 600, async () => ({ id, ...((await storia(id)) || { error: 'stazione sconosciuta' }) }));
+        if (r.resta === 0) return errore(404, 'stazione sconosciuta');
+      } else {
+        const p = Object.hasOwn(PAGINE, q.get('p') || '') ? q.get('p') : '1';
+        const [secondi, leggi] = PAGINE[p];
+        r = await ricorda(`p:${p}`, secondi, async () => ({ updated: new Date().toISOString(), ...(await leggi()) }));
       }
-      if (q.get('p') === '3') {
-        const body3 = JSON.stringify({ updated: new Date().toISOString(), source: 'Centro Funzionale VdA (CC BY 4.0)', ...(await vdaTutte()) });
-        return new Response(body3, { headers: { ...cors, 'cache-control': 'public, max-age=300' } });
-      }
-      const gruppo = ['4', '5', '6'].indexOf(q.get('p'));
-      if (gruppo >= 0) {
-        const body4 = JSON.stringify({ updated: new Date().toISOString(), source: 'Arpa Piemonte (CC BY 4.0)', stations: await arpaTutte(ARPA[gruppo]) });
-        return new Response(body4, { headers: { ...cors, 'cache-control': 'public, max-age=600' } });
-      }
-      if (q.get('p') === '2') {
-        const extra = await slfTutte(SLF2);
-        const body2 = JSON.stringify({ updated: new Date().toISOString(), source: 'SLF', stations: extra });
-        return new Response(body2, { headers: { ...cors, 'cache-control': 'public, max-age=60' } });
-      }
-      const r = await fetch(SORGENTE, { cf: { cacheTtl: 60, cacheEverything: true }, headers: { accept: 'application/json' } });
-      if (!r.ok) throw new Error(`sorgente ${r.status}`);
-      const asti = compatta(await r.json());
-      const [slf, lom, smn] = await Promise.all([slfTutte(), lombardiaTutte(), smnTutte()]);
-      const body = JSON.stringify({ updated: new Date().toISOString(), source: 'Dati Meteo Asti (CC BY 2.5 IT); SLF; ARPA Lombardia (CC BY 4.0); MeteoSvizzera', stations: [...asti, ...slf, ...lom, ...smn] });
-      return new Response(body, { headers: { ...cors, 'cache-control': 'public, max-age=60' } });
+      // `resta`: quanto vale ancora la risposta, così il browser non allunga la sua età. "x-da" dice da dove arriva.
+      return new Response(r.testo, { headers: { ...testate, 'cache-control': r.resta ? `public, max-age=${r.resta}` : 'no-store', 'x-da': r.da, 'access-control-expose-headers': 'x-da' } });
     } catch (e) {
-      return new Response(JSON.stringify({ error: String(e.message || e) }), { status: 502, headers: cors });
+      console.error(e); // i dettagli restano nei log di Cloudflare
+      return errore(502, 'fonte non disponibile');
     }
   },
 };

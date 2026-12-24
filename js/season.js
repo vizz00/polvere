@@ -267,11 +267,6 @@ async function getJson(url, signal) {
   return r.json();
 }
 
-export async function placeZone(place) {
-  const z = await placeZoneInfo(place);
-  return z?.id || null;
-}
-
 async function placeZoneInfo(place) {
   if (place.avalancheZone) return { id: place.avalancheZone, region: place.region };
   if (!place.region || place.lat == null) return null;

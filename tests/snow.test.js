@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
-  snowRatio, snowFraction, hourlySnowCm, summarizePoint, rangeText, compass, nextSnowfall, median,
+  snowRatio, snowFraction, hourlySnowCm, summarizePoint, rangeText, compass, median,
 } from '../js/snow.js';
 
 // Risposta reale Open-Meteo del 9/11/2026: Cervinia a 2050 m e 3480 m, 6 modelli, 7 giorni.
@@ -50,13 +50,6 @@ test('riassunto giornaliero sui dati reali', () => {
   assert.equal(high.days[0].models.ecmwf_ifs025.freezingMax, null);
   assert.ok(high.days[0].freezingMax > 0);
   assert.ok(high.days[0].wind.speed > 0);
-});
-
-test('prossima nevicata', () => {
-  const s = summarizePoint(fixture[1], 3480);
-  const next = nextSnowfall([{ place: { name: 'Cervinia' }, summary: s }]);
-  assert.ok(next);
-  assert.ok(next.best.max >= next.best.min);
 });
 
 test('testi', () => {

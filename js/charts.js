@@ -1,4 +1,5 @@
 import { fractionAt } from './clouds.js';
+import { esc } from './esc.js';
 
 // Grafici SVG del dettaglio posto: una linea spessa con la mediana dei modelli
 // e linee sottili per ogni modello. Nessuna libreria esterna.
@@ -46,8 +47,6 @@ export function chartSlotAt(times, frac) {
   return { i, frac: (PAD.l + i * slot + slot / 2) / Wd };
 }
 const WEEK = ['D', 'L', 'M', 'M', 'G', 'V', 'S'];
-
-const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 
 function niceStep(range, target = 4) {
   const raw = range / target;

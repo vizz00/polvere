@@ -34,8 +34,6 @@ function ensureRegion(place) {
   }
 }
 
-export const customPlaces = () => PLACES.filter((p) => p.custom);
-
 export function getCustomPlace(id) {
   return PLACES.find((p) => p.custom && p.id === id) || null;
 }

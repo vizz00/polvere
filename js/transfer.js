@@ -4,11 +4,9 @@
 // si può anche incollare dentro l'app.
 import { PLACES } from './places.js';
 import { importPlaces } from './myplaces.js';
+import { esc } from './esc.js';
 
 const PLACE_FIELDS = ['id', 'name', 'lat', 'lon', 'elevations', 'region', 'regionName', 'single'];
-
-const esc = (t) =>
-  String(t).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 
 // Id dei posti: lettere minuscole, numeri e trattini (vedi slug in geo.js).
 const validId = (id) => typeof id === 'string' && /^[a-z0-9-]{1,40}$/.test(id);
