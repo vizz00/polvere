@@ -15,14 +15,12 @@ import {
   proposeElevations,
   checkElevations,
 } from './geo.js';
+import { esc } from './esc.js';
 
 const GEOCODING = 'https://geocoding-api.open-meteo.com/v1/search';
 const ELEVATION = 'https://api.open-meteo.com/v1/elevation';
 const REVERSE = 'https://nominatim.openstreetmap.org/reverse';
 const RADIUS_KM = 4;
-
-const esc = (s) =>
-  String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 
 let map = null;
 let marker = null;
@@ -258,7 +256,7 @@ async function setupMap(center) {
         ? { radius: 9, color: '#0a1530', weight: 2, fillColor: FAV_DOT, fillOpacity: 1 }
         : { radius: 7, color: '#ffffff', weight: 2, fillColor: DOT, fillOpacity: 0.9 };
       const dot = L.circleMarker([item.lat, item.lon], style)
-        .bindTooltip(fav ? `★ ${item.name}` : item.name)
+        .bindTooltip(`${fav ? '★ ' : ''}${esc(item.name)}`)
         .addTo(map);
       if (!fav) dot.bringToBack();
       dot.on('click', (ev) => {

@@ -1,15 +1,13 @@
 // Panoramica generale dei bollettini valanghe: una mappa disegnata da noi con i confini
 // ufficiali delle micro-zone (EAWS, regions.avalanches.org, CC BY 4.0) colorati col grado del
 // bollettino del giorno, più una riga di riepilogo per regione.
-import { DANGER, PROBLEMS, romeDate, ainevaMapUrl, bulletinUrl, getJson, getJsonFresh, isAineva, providerCode, summarizeBulletin } from './avalanche.js';
+import { PROBLEMS, romeDate, ainevaMapUrl, bulletinUrl, getJson, getJsonFresh, isAineva, providerCode, summarizeBulletin } from './avalanche.js';
 import { REGIONS } from './places.js';
+import { esc } from './esc.js';
 
 const REGION_CODES = ['IT-23', 'IT-21', 'IT-25', 'CH'];
 const REGIONS_BASE = 'https://regions.avalanches.org';
 const TREND_ARROW = { decreasing: '↘', steady: '→', increasing: '↗' };
-
-const esc = (s) =>
-  String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 
 const validOn = (p, day) => (!p.start_date || p.start_date <= day) && (!p.end_date || p.end_date > day);
 const mostCommon = (list) => {
@@ -77,7 +75,6 @@ export async function loadOverview(day, { force = false } = {}) {
 
 // ---------- disegno ----------
 
-const DANGER_LABEL = Object.fromEntries(Object.values(DANGER).map((d) => [d.level, d.label.toLowerCase()]));
 const longDay = (iso) => new Date(`${iso}T12:00:00`).toLocaleDateString('it-IT', { weekday: 'long', day: 'numeric', month: 'long' });
 
 // Una cartina AINEVA per volta: si sceglie la regione e il giorno (si cambia con i tasti, vedi app.js).
@@ -101,7 +98,7 @@ function ainevaMaps(ov) {
         : `<figure class="aval-map" data-aval-r="${esc(r.code)}" data-aval-d="${d}" ${r.code === regs[0].code && d === 'today' ? '' : 'hidden'}>
         <a href="${esc(ainevaMapUrl(day, r.code, period, 'jpg'))}" target="_blank" rel="noopener">
           <img src="${esc(ainevaMapUrl(day, r.code, period))}" alt="Cartina AINEVA, ${esc(r.name)}${label ? `, ${label}` : ''}, ${esc(longDay(day))}" loading="lazy"
-            onerror="this.closest('figure').classList.add('missing')">
+            data-map-img>
         </a>
         <p class="muted aval-nomap">Cartina non disponibile.</p>
         <figcaption>${esc(longDay(day))}${label ? ` · ${label}` : ''}</figcaption>

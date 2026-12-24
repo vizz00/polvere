@@ -35,7 +35,6 @@ export const RULES = {
   days: 3, // segni e segnali solo per oggi, domani e dopodomani: più in là la previsione è troppo incerta
   // Modelli d'accordo: due modelli stanno nello stesso gruppo se non sono più lontani di così.
   windGap: 15, // km/h
-  tempGap: 3, // °C
 };
 
 export const SECTORS = ['N', 'NE', 'E', 'SE', 'S', 'SO', 'O', 'NO'];
@@ -121,7 +120,6 @@ export function agreed(values, gap) {
 const windGap = () => RULES.windGap;
 // Neve e pioggia: lontani se differiscono di più di metà del valore più alto (almeno 5 cm / 2 mm).
 const halfGap = (min) => (a, b) => Math.max(min, b / 2);
-const tempGap = () => RULES.tempGap;
 /** Sì/no: vale se lo vede almeno metà dei modelli. */
 const most = (evals, key) => evals.length > 0 && evals.filter((e) => e[key]).length / evals.length >= 0.5;
 

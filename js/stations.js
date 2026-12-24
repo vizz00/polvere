@@ -1,8 +1,7 @@
 // Stazioni meteo in tempo reale: riquadro "Adesso in quota" nella pagina del posto.
 // Dati: Dati Meteo Asti (CC BY 2.5 IT), Centro Funzionale VdA (CC BY 4.0), SLF, ARPA Lombardia, Arpa Piemonte (CC BY 4.0) e MeteoSvizzera, letti da un piccolo servizio (worker/stazioni.js).
-// (Se STATIONS_URL è vuoto non si scarica nulla.)
+// L'indirizzo va scritto anche in index.html (Content-Security-Policy, connect-src).
 export const STATIONS_URL = 'https://crimson-fog-a5fa.riccardovizzolini0.workers.dev/';
-const SAMPLE_URL = '';
 const MAX_KM = 9; // oltre si rischia di prendere l'altro versante (es. Gornergrat da Cervinia, 12 km)
 
 const rad = (d) => (d * Math.PI) / 180;
@@ -20,15 +19,24 @@ export function sameSide(place, s, km) {
   return (r.startsWith('IT') ? 'IT' : 'CH') === stCountry(s) || km <= 4;
 }
 
-export async function loadStations() {
-  const url = STATIONS_URL || SAMPLE_URL;
-  if (!url) throw new Error('stazioni: indirizzo mancante');
-  // Altre richieste: "?p=2" altre stazioni SLF, "?p=3" Valle d'Aosta, "?p=4-6" Arpa Piemonte (il Worker gratuito ne legge al massimo ~50 per volta).
-  // Se una fallisce o tarda si va avanti senza.
-  const more = (p) => fetch(`${url}${url.includes('?') ? '&' : '?'}p=${p}`, { cache: 'no-store', signal: AbortSignal.timeout?.(12000) })
+// Pagina del posto e scheda Dove usano la stessa lettura: entro 2 minuti non si riscarica.
+const REUSE_MS = 2 * 60000;
+let shared = { at: 0, promise: null };
+export function loadStations(now = Date.now()) {
+  if (shared.promise && now - shared.at < REUSE_MS) return shared.promise;
+  const promise = readStations();
+  shared = { at: now, promise };
+  promise.catch(() => { if (shared.promise === promise) shared = { at: 0, promise: null }; }); // dopo un errore si riprova
+  return promise;
+}
+
+async function readStations() {
+  // Altre richieste: "?p=2" altre stazioni SLF e Piemonte, "?p=3" Valle d'Aosta, "?p=4-6" Arpa Piemonte (il Worker gratuito ne legge al massimo 50 per volta).
+  // Se una fallisce o tarda si va avanti senza. Il browser riusa le risposte per i minuti indicati dal Worker.
+  const more = (p) => fetch(`${STATIONS_URL}?p=${p}`, { signal: AbortSignal.timeout?.(12000) })
     .then((x) => (x.ok ? x.json() : null))
     .catch(() => null);
-  const [r, ...extra] = await Promise.all([fetch(url, { cache: 'no-store' }), more(2), more(3), more(4), more(5), more(6)]);
+  const [r, ...extra] = await Promise.all([fetch(STATIONS_URL), more(2), more(3), more(4), more(5), more(6)]);
   if (!r.ok) throw new Error(`stazioni ${r.status}`);
   const j = await r.json();
   const all = [...(j.stations || [])];
@@ -40,7 +48,7 @@ export async function loadStations() {
       all.push(s);
     }
   }
-  return { ...j, stations: all, example: !STATIONS_URL };
+  return { ...j, stations: all };
 }
 
 // Storia oraria di una stazione: { source, maxDays?, points: [[secondi, temperatura, neve al suolo]] }.

@@ -1,6 +1,6 @@
 // Service worker: rende l'app installabile e apribile anche senza rete.
 // Quando cambi i file dell'app, aumenta il numero di VERSION.
-const VERSION = 'v139';
+const VERSION = 'v140';
 const CACHE = `mm-shell-${VERSION}`;
 // Tutti i file dell'app, così funziona senza rete già dalla prima apertura.
 const SHELL = [
@@ -10,7 +10,15 @@ const SHELL = [
   'css/addplace.css',
   'css/season.css',
   'js/advice.js',
+  'js/advice-view.js',
   'js/app.js',
+  'js/state.js',
+  'js/ui.js',
+  'js/esc.js',
+  'js/pull.js',
+  'js/place-charts.js',
+  'js/stations-view.js',
+  'js/window-view.js',
   'js/addplace.js',
   'js/avalanche.js',
   'js/avalanche-view.js',

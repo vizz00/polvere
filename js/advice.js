@@ -74,7 +74,6 @@ export function judgeDay(entry, i, home = null) {
   if (!d || !w || w.status === 'nd') return null;
   const past = summary.past || [];
   const pw = powderDays([...past, ...summary.days], elev, past.length)[i];
-  const base = recentBase(past);
   const sb = entry.stationBase || null; // { cm, name, alt }: neve misurata al suolo
   const snow = snowOf(d);
   const wind = d.wind?.speed ?? null;

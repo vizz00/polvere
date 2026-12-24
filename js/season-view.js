@@ -5,9 +5,7 @@ import {
   RULES, PROBLEM_ROWS, currentSeasonYear, seasonRange, loadSeasonWeather, loadSeasonAvalanche,
   weatherFacts, avalancheFacts,
 } from './season.js';
-
-const esc = (s) =>
-  String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+import { esc } from './esc.js';
 
 const dt = (iso) => new Date(`${iso}T12:00:00`);
 const short = (iso) => dt(iso).toLocaleDateString('it-IT', { day: 'numeric', month: 'short' });

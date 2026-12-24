@@ -291,30 +291,6 @@ export function compass(deg) {
   return DIRS[Math.round((((deg % 360) + 360) % 360) / 45) % 8];
 }
 
-/**
- * Trova la prossima nevicata significativa (mediana ≥ soglia) fra tutti i posti.
- * `summaries` è un array di { place, summary }.
- */
-export function nextSnowfall(summaries, threshold = 5) {
-  const ndays = Math.max(0, ...summaries.map((s) => s.summary.days.length));
-  for (let i = 0; i < ndays; i++) {
-    const hits = summaries.filter((s) => s.summary.days[i]?.snow?.median >= threshold);
-    if (!hits.length) continue;
-    // Estende l'episodio ai giorni consecutivi con neve.
-    let end = i;
-    while (end + 1 < ndays && summaries.some((s) => s.summary.days[end + 1]?.snow?.median >= threshold)) end++;
-    const ranked = summaries
-      .map((s) => {
-        const ds = s.summary.days.slice(i, end + 1);
-        const r = totalRange(ds) || { min: 0, max: 0, median: 0 };
-        return { place: s.place, min: r.min, max: r.max, median: r.median };
-      })
-      .sort((a, b) => b.median - a.median);
-    return { startIndex: i, endIndex: end, best: ranked[0] };
-  }
-  return null;
-}
-
 // ---------- valori orari ----------
 
 /** Indice dell'ora corrente (ora italiana) nella lista `time` di Open-Meteo, o -1. */

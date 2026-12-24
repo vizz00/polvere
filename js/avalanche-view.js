@@ -5,9 +5,7 @@ import { roseSvg } from './rose.js';
 import { REGIONS } from './places.js';
 import { overviewSection } from './avalanche-overview.js';
 import { agoText } from './stations.js';
-
-const esc = (s) =>
-  String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+import { esc } from './esc.js';
 
 const EAWS_MAP = 'https://avalanches.org/';
 
@@ -31,48 +29,6 @@ export function chip(row, size = '') {
   const cls = lvl == null ? 'dl-na' : `dl-${lvl}`;
   const txt = lvl == null ? '–' : lvl === 0 ? '0' : `${lvl}${row.sub || ''}`;
   return `<span class="dl ${cls} ${size}" aria-hidden="true">${esc(txt)}</span>`;
-}
-
-function rowsText(s) {
-  return s.periods
-    .map((p) => `${s.periods.length > 1 ? `${p.label}: ` : ''}${p.rows.map((r) => `${r.level ?? ''}${r.sub} ${r.label} ${r.where}`).join(', ')}`)
-    .join('; ');
-}
-
-function compactRows(s) {
-  return s.periods
-    .map(
-      (p) =>
-        `${s.periods.length > 1 ? `<small>${p.id === 'earlier' ? 'mat.' : 'pom.'}</small>` : ''}${p.rows
-          .map((r) => `${chip(r)}${s.periods.length === 1 && p.rows.length > 1 ? `<small>${esc(r.where)}</small>` : ''}`)
-          .join('')}`,
-    )
-    .join('');
-}
-
-// Badge nel piede della scheda posto in Panoramica.
-export function avalBadge(place, aval) {
-  const entry = aval?.byPlace?.[place.id];
-  const href = `#/posto/${encodeURIComponent(place.id)}`;
-  if (!aval) return `<a class="badge-aval" href="${href}"><span class="aval-k">Valanghe</span><span class="muted">…</span></a>`;
-  if (!entry || entry.error || !entry.zone) {
-    const msg = entry?.error ? 'bollettino non disponibile' : 'micro-zona non trovata';
-    return `<a class="badge-aval" href="${href}"><span class="aval-k">Valanghe</span><span class="muted">${msg}</span></a>`;
-  }
-  const t = entry.today;
-  const d = entry.tomorrow;
-  const isToday = aval.today === romeDate();
-  const label = [
-    t ? `Pericolo valanghe ${isToday ? 'oggi' : shortDay(aval.today)}: ${rowsText(t)}` : 'Nessun bollettino valanghe per oggi',
-    d ? `domani: ${rowsText(d)}` : '',
-  ]
-    .filter(Boolean)
-    .join('. ');
-  return `<a class="badge-aval" href="${href}" aria-label="${esc(label)}" title="${esc(label)}">
-    <span class="aval-k">Valanghe ${isToday ? 'oggi' : esc(shortDay(aval.today))}</span>${t ? compactRows(t) : '<span class="muted">nessun bollettino</span>'}${
-      d ? `<span class="aval-k aval-sep">domani</span>${compactRows(d)}` : ''
-    }
-  </a>`;
 }
 
 // Età del bollettino: "4 h fa"; in evidenza se più vecchio di 30 ore o già scaduto.
@@ -160,7 +116,7 @@ function dayBlock(title, s, place, day, { meta = true, archive = false } = {}) {
   const img =
     isAineva(place.region) && s.bulletinId && day
       ? `<figure class="aval-bmap"><a href="${esc(ainevaBulletinMapUrl(day, place.region, s.bulletinId, 'jpg'))}" target="_blank" rel="noopener">
-          <img src="${esc(ainevaBulletinMapUrl(day, place.region, s.bulletinId))}" alt="Cartina AINEVA: area del bollettino che comprende ${esc(place.name)}" loading="lazy" onerror="this.closest('figure').remove()"></a>
+          <img src="${esc(ainevaBulletinMapUrl(day, place.region, s.bulletinId))}" alt="Cartina AINEVA: area del bollettino che comprende ${esc(place.name)}" loading="lazy" data-map-img="togli"></a>
           <figcaption>Area del bollettino · AINEVA</figcaption></figure>`
       : '';
   return `<div class="aval-day">
@@ -236,7 +192,7 @@ function regionMaps(places, aval, which) {
           ([period, label]) => `<figure class="aval-map">
           <a href="${esc(ainevaMapUrl(day, region, period, 'jpg'))}" target="_blank" rel="noopener">
             <img src="${esc(ainevaMapUrl(day, region, period))}" alt="Cartina AINEVA del pericolo valanghe, ${esc(name)}${label ? `, ${label}` : ''}, ${esc(longDay(day))}" loading="lazy"
-              onerror="this.closest('figure').classList.add('missing')">
+              data-map-img>
           </a>
           <p class="muted aval-nomap">Cartina non disponibile.</p>
           <figcaption>${esc(name)}${label ? ` · ${label}` : ''}</figcaption>
