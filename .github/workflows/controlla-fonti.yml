@@ -1,0 +1,28 @@
+# Ogni 3 ore controlla che le stazioni rispondano; se no apre una segnalazione (arriva per email).
+name: Controlla fonti
+on:
+  schedule:
+    - cron: '23 */3 * * *'
+  workflow_dispatch:
+    inputs:
+      prova:
+        description: Manda una segnalazione di prova
+        type: boolean
+        default: false
+permissions:
+  contents: read
+  issues: write
+concurrency: controlla-fonti
+jobs:
+  controlla:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      - run: node scripts/controlla-fonti.mjs
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          PROVA: ${{ inputs.prova }}
