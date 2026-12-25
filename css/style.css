@@ -778,6 +778,8 @@ button.st-row { width: 100%; background: none; border: 0; border-bottom: 1px sol
 .adv-storm h2 { margin: 0 0 6px; font-size: 19px; font-family: var(--display); }
 .adv-storm p { margin: 0 0 6px; font-size: 14px; line-height: 1.4; color: var(--text); }
 .adv-storm p:last-child { margin-bottom: 0; }
+.adv-radius { margin: 0 0 10px; }
+.adv-radius .chip { flex: 1; justify-content: center; padding-left: 4px; padding-right: 4px; white-space: nowrap; }
 .adv-days { display: flex; gap: 6px; margin: 0 0 12px; }
 .adv-day { flex: 1; min-height: 44px; border: 1px solid var(--line); background: transparent; color: var(--muted); border-radius: 12px; font: inherit; font-weight: 600; }
 .adv-day[aria-selected="true"] { background: var(--accent); color: #0a1530; border-color: var(--accent); }

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { buildAdvice, judgeDay, stormSummary } from '../js/advice.js';
+import { buildAdvice, judgeDay, stormSummary, withinRadius } from '../js/advice.js';
 
 const M = { snow: 0, rain: 0, windMax: 10, tSnow: -8, tMax: -5, freezingMax: 1500, cloud: 20, tMin: -10 };
 const day = (date, snow = 0, over = {}) => ({
@@ -62,6 +62,13 @@ test('buildAdvice: tre gruppi e ordine', () => {
   const a = buildAdvice([entry('A', [10, 0, 0], w), entry('B', [30, 0, 0], w), entry('C', [30, 0, 0], [win('chiusa'), win('aperta'), win('aperta')])]);
   assert.deepEqual(a.days[0].vai.map((x) => x.id), ['B', 'A']);
   assert.deepEqual(a.days[0].no.map((x) => x.id), ['C']);
+});
+test('raggio: solo i posti entro i km scelti; senza casa o raggio, tutti', () => {
+  const home = { lat: 45.6, lon: 8.91 };
+  const list = [{ name: 'vicino', lat: 45.97, lon: 7.95 }, { name: 'lontano', lat: 44.2, lon: 7.57 }];
+  assert.deepEqual(withinRadius(list, home, 110).map((e) => e.name), ['vicino']);
+  assert.equal(withinRadius(list, home, 0).length, 2);
+  assert.equal(withinRadius(list, null, 110).length, 2);
 });
 test('senza dati: null', () => assert.equal(buildAdvice([]), null));
 
