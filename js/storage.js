@@ -10,6 +10,7 @@ const DEFAULTS = {
   chart: 'snowTotal', // grafico scelto nel dettaglio
   chartModel: '', // '' = tutti (mediana), altrimenti id del modello
   windowsOpen: false, // sezione Prossimi 3 giorni aperta nella pagina del posto
+  radius: 0, // scheda Dove: km massimi da casa (0 = tutti)
 };
 
 export function loadPrefs() {

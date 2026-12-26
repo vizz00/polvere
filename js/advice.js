@@ -290,9 +290,19 @@ export function driveMinutes(a, b) {
   }
   return km(a, b) * ADVICE.driveMinPerKm;
 }
-function km(a, b) {
+/** Km in linea d'aria tra due punti {lat, lon}. */
+export function km(a, b) {
   const h = Math.sin(rad(b.lat - a.lat) / 2) ** 2 + Math.cos(rad(a.lat)) * Math.cos(rad(b.lat)) * Math.sin(rad(b.lon - a.lon) / 2) ** 2;
   return 12742 * Math.asin(Math.sqrt(h));
+}
+
+/** Raggi (km in linea d'aria da casa) tra cui scegliere nella scheda Dove. */
+export const RADII = [90, 110, 130, 150];
+
+/** Solo i posti entro `radius` km da casa. Senza casa o senza raggio: tutti. */
+export function withinRadius(entries, home, radius) {
+  if (!home || !radius) return entries;
+  return entries.filter((e) => e.lat != null && km(home, e) <= radius);
 }
 
 /**

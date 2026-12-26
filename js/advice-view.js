@@ -3,7 +3,7 @@ import { PLACES } from './places.js';
 import { loadAdviceForecast, overviewBand } from './forecast.js';
 import { loadAvalanche } from './avalanche.js';
 import { evaluateWindows } from './window.js';
-import { advicePlaces, stationBase, buildAdvice, dayLabel } from './advice.js';
+import { advicePlaces, stationBase, buildAdvice, dayLabel, withinRadius, RADII } from './advice.js';
 import { PRESETS } from './presets.js';
 import { slug } from './geo.js';
 import { loadStations } from './stations.js';
@@ -29,7 +29,7 @@ function homeBlock() {
     ? `<ul class="home-results">${hs.results.map((r, i) => `<li><button type="button" class="home-pick" data-home-pick="${i}">${esc(r.name)}${r.admin1 ? `, ${esc(r.admin1)}` : ''}${r.country ? ` (${esc(r.country)})` : ''}</button></li>`).join('')}</ul>`
     : hs?.message ? `<p class="muted small">${esc(hs.message)}</p>` : '';
   return `<details class="home-block" data-open-key="adv|home" ${openDays.has('adv|home') || hs ? 'open' : ''}>
-    <summary>${home ? `Casa: <b>${esc(home.name)}</b> · cambia` : 'Imposta casa: i posti più vicini salgono in classifica'}</summary>
+    <summary>${home ? `Casa: <b>${esc(home.name)}</b> · cambia` : 'Imposta casa: i posti vicini salgono in classifica e puoi scegliere i km'}</summary>
     <form class="home-form" data-home-form>
       <input type="search" name="q" placeholder="Il tuo paese o città" autocomplete="off" aria-label="Il tuo paese o città">
       <button type="submit" class="btn">Cerca</button>
@@ -37,6 +37,16 @@ function homeBlock() {
     <p class="home-actions"><button type="button" class="linkish" data-home-geo>Usa la mia posizione</button>${home ? ' · <button type="button" class="linkish" data-home-clear>Togli casa</button>' : ''}</p>
     ${results}
   </details>`;
+}
+
+// Raggio di ricerca: compare solo con una casa impostata, in cima perché filtra tutto quello che sta sotto.
+function radiusBlock(radius) {
+  const chip = (km, label) => `<button type="button" class="chip" role="radio" aria-checked="${km === radius}" data-advice-radius="${km}">${label}</button>`;
+  return `<div class="chips adv-radius" role="radiogroup" aria-label="Distanza da casa, in linea d'aria">${chip(0, 'Tutti')}${RADII.map((r) => chip(r, `${r} km`)).join('')}</div>`;
+}
+
+export function setRadius(radius) {
+  setPrefs({ radius });
 }
 
 export function setHome(h) {
@@ -109,9 +119,14 @@ export function renderAdvice() {
   ensureAdvice();
   const a = state.advice;
   const home = state.prefs.home || null;
-  const advice = a?.data ? buildAdvice(adviceEntries(a), home) : null;
+  const radius = home && RADII.includes(state.prefs.radius) ? state.prefs.radius : 0;
+  const entries = a?.data ? adviceEntries(a) : [];
+  const near = withinRadius(entries, home, radius);
+  const advice = a?.data ? buildAdvice(near, home) : null;
   let body;
-  if (!advice) {
+  if (!advice && radius && entries.length && !near.length) {
+    body = `${radiusBlock(radius)}<p class="adv-none">Nessun posto entro ${radius} km da casa.</p>${homeBlock()}`;
+  } else if (!advice) {
     body = a?.error
       ? `<div class="notice error"><p>${esc(a.error)}</p><button type="button" class="btn" data-advice-retry>Riprova</button></div>`
       : `<p class="loading">Caricamento previsioni dei posti…</p>`;
@@ -158,10 +173,10 @@ export function renderAdvice() {
     const partial = a.data.failed > 0
       ? `<p class="status stale">${a.data.missing ? `${a.data.missing} posti ancora da scaricare` : 'Alcuni posti hanno dati meno recenti'}.${(a.tries || 0) <= 3 ? ' Nuovo tentativo tra poco.' : ' <button type="button" class="btn" data-advice-retry>Riprova</button>'}</p>`
       : '';
-    body = `${stale}${partial}${storm}
+    body = `${home ? radiusBlock(radius) : ''}${stale}${partial}${storm}
       <div class="adv-days" role="tablist" aria-label="Giorno">${tabs}</div>
       ${ADVICE_GROUPS.map(group).join('')}${none}
-      <p class="adv-note">Giudizio su neve e meteo, non un via libera: leggi sempre il bollettino valanghe e valuta sul posto. Vengono considerati i posti della mappa e quelli che hai aggiunto, a quota metà. Previsione aggiornata ${timeAgo(a.data.fetchedAt)}.</p>
+      <p class="adv-note">Giudizio su neve e meteo, non un via libera: leggi sempre il bollettino valanghe e valuta sul posto. Vengono considerati i posti della mappa e quelli che hai aggiunto, a quota metà.${home ? " I km sono in linea d'aria da casa." : ''} Previsione aggiornata ${timeAgo(a.data.fetchedAt)}.</p>
       ${homeBlock()}`;
   }
   app.innerHTML = `<h1 class="page-title">Dove andare</h1>${body}`;

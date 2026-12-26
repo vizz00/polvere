@@ -22,7 +22,7 @@ import { ptr, setPull, onPull } from './pull.js';
 import { dayDate, ICON, longDay, snowColor, dayNum, windArrow, cmText, infoBtn, snowTextColor, weekday, timeAgo } from './ui.js';
 import { stationName, ensureStations, last24Block, stationsBlock, ensureHistory } from './stations-view.js';
 import { windowSection, toggleAspect } from './window-view.js';
-import { renderAdvice, searchHome, setHome, ensureAdvice } from './advice-view.js';
+import { renderAdvice, searchHome, setHome, setRadius, ensureAdvice } from './advice-view.js';
 
 onRender(render);
 onPull(() => refresh(true));
@@ -805,6 +805,8 @@ app.addEventListener('click', (e) => {
     state.adviceDay = Number(advDay.dataset.adviceDay);
     return render();
   }
+  const advRadius = e.target.closest('[data-advice-radius]');
+  if (advRadius) return setRadius(Number(advRadius.dataset.adviceRadius));
   const hp = e.target.closest('[data-home-pick]');
   if (hp) {
     const r = state.homeSearch?.results?.[Number(hp.dataset.homePick)];
