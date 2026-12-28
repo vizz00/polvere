@@ -25,6 +25,7 @@ const fetch = async (url) => {
   return { ok: status >= 200 && status < 300, status, json: async () => JSON.parse(body) };
 };
 
+const ICON_PNG = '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';
 const P = {};
 // ----- js/snow.js -----
 (() => {
@@ -2812,7 +2813,7 @@ function column(parent) {
   return s;
 }
 
-function baseWidget(url, title, right) {
+function baseWidget(url, title) {
   const w = new ListWidget();
   const g = new LinearGradient();
   g.colors = [C.bg2, C.bg];
@@ -2821,11 +2822,14 @@ function baseWidget(url, title, right) {
   w.url = url;
   w.setPadding(14, 14, 14, 14);
   const h = row(w);
-  text(h, 'polvere', 13, C.text, 'bold');
-  text(h, '.', 13, C.ice, 'bold');
+  const logo = h.addImage(Image.fromData(Data.fromBase64String(ICON_PNG)));
+  logo.imageSize = new Size(18, 18);
+  logo.cornerRadius = 4;
+  h.addSpacer(5);
+  text(h, 'p', 14, C.text, 'bold');
+  text(h, '.', 14, C.ice, 'bold');
   h.addSpacer();
-  if (right) text(h, right, 11, C.muted);
-  else if (title) text(h, title, 11, C.muted);
+  if (title) text(h, title, 14, C.text, 'bold');
   w.addSpacer(8);
   return w;
 }
@@ -2844,38 +2848,53 @@ async function homeData() {
   return data.byPlace[HOME.id].valle;
 }
 
+/** I prossimi 3 giorni in colonne: giorno, cielo, massima e minima. */
+function nextDays(parent, days, small) {
+  days.slice(1, 4).forEach((d, i) => {
+    if (i) { if (small) parent.addSpacer(); else parent.addSpacer(14); }
+    const c = column(parent);
+    text(c, weekday(d.date), small ? 10 : 11, C.muted);
+    c.addSpacer(3);
+    const [ic, col] = sky(d.rain, d.cloud, d.tMax);
+    symbol(c, ic, small ? 16 : 20, col);
+    c.addSpacer(3);
+    text(c, deg(d.tMax), small ? 13 : 14, C.text, 'bold');
+    text(c, deg(d.tMin), small ? 11 : 12, C.muted);
+    if (!small) text(c, (d.rain ?? 0) >= 0.5 ? `${Math.round(d.rain) || 1} mm` : ' ', 10, C.ice);
+  });
+}
+
 function homeWidget(s, family) {
   const w = baseWidget(APP_URL, HOME.name);
   const today = s.days[0];
   const now = s.now || {};
-  const medium = family !== 'small';
-  const top = row(w);
-  const left = column(top);
-  const big = row(left);
-  text(big, deg(now.temp ?? today.tMax), 38, C.text, 'bold');
-  big.addSpacer(6);
   const [icon, color] = sky((now.precip ?? 0) > 0.1 ? 9 : 0, now.cloud, now.temp);
-  symbol(big, icon, 24, color);
-  text(left, `max ${deg(today.tMax)}  min ${deg(today.tMin)}`, 12, C.muted);
-  const extra = row(left);
-  const rain = today.rain ?? 0;
-  if (rain >= 0.5) { symbol(extra, 'drop.fill', 11, C.ice); extra.addSpacer(3); text(extra, `${Math.round(rain) || 1} mm`, 12, C.ice); extra.addSpacer(8); }
-  const wind = today.wind?.speed;
-  if (wind != null) { symbol(extra, 'wind', 12, C.muted); extra.addSpacer(3); text(extra, `${Math.round(wind)} km/h`, 12, C.muted); }
-  if (medium) {
+  if (family === 'small') {
+    const top = row(w);
+    text(top, deg(now.temp ?? today.tMax), 28, C.text, 'bold');
+    top.addSpacer(5);
+    symbol(top, icon, 20, color);
     top.addSpacer();
-    s.days.slice(1, 4).forEach((d, i) => {
-      if (i) top.addSpacer(14);
-      const c = column(top);
-      text(c, weekday(d.date), 11, C.muted);
-      c.addSpacer(4);
-      const [ic, col] = sky(d.rain, d.cloud, d.tMax);
-      symbol(c, ic, 20, col);
-      c.addSpacer(4);
-      text(c, deg(d.tMax), 14, C.text, 'bold');
-      text(c, deg(d.tMin), 12, C.muted);
-      text(c, (d.rain ?? 0) >= 0.5 ? `${Math.round(d.rain) || 1} mm` : ' ', 10, C.ice);
-    });
+    const mm = column(top);
+    text(mm, `max ${deg(today.tMax)}`, 11, C.muted);
+    text(mm, `min ${deg(today.tMin)}`, 11, C.muted);
+    w.addSpacer(9);
+    nextDays(row(w), s.days, true);
+  } else {
+    const top = row(w);
+    const left = column(top);
+    const big = row(left);
+    text(big, deg(now.temp ?? today.tMax), 38, C.text, 'bold');
+    big.addSpacer(6);
+    symbol(big, icon, 24, color);
+    text(left, `max ${deg(today.tMax)}  min ${deg(today.tMin)}`, 12, C.muted);
+    const extra = row(left);
+    const rain = today.rain ?? 0;
+    if (rain >= 0.5) { symbol(extra, 'drop.fill', 11, C.ice); extra.addSpacer(3); text(extra, `${Math.round(rain) || 1} mm`, 12, C.ice); extra.addSpacer(8); }
+    const wind = today.wind?.speed;
+    if (wind != null) { symbol(extra, 'wind', 12, C.muted); extra.addSpacer(3); text(extra, `${Math.round(wind)} km/h`, 12, C.muted); }
+    top.addSpacer();
+    nextDays(top, s.days, false);
   }
   w.addSpacer();
   w.refreshAfterDate = new Date(Date.now() + 60 * 60000);
@@ -2910,6 +2929,18 @@ async function rankData(radius) {
   return { day: advice.days[i], label: i === 0 ? 'oggi' : 'domani', radius };
 }
 
+// Grado valanghe nei colori della scala europea.
+const GRADE = { 1: '#ccff66', 2: '#ffff00', 3: '#ff9900', 4: '#ff0000', 5: '#a50000' };
+function gradeBadge(parent, grade, small) {
+  const b = row(parent);
+  b.size = new Size(small ? 13 : 17, small ? 14 : 17);
+  b.cornerRadius = 4;
+  if (GRADE[grade]) b.backgroundColor = new Color(GRADE[grade]);
+  b.addSpacer();
+  text(b, grade ?? '–', small ? 10 : 12, GRADE[grade] ? (grade >= 4 ? C.text : C.bg) : C.muted, 'bold');
+  b.addSpacer();
+}
+
 // Nomi lunghi accorciati perché stiano su una riga.
 function shortName(name, family) {
   const n = name.replace(/\s*\(.*\)/, '').replace('Rifugio', 'Rif.');
@@ -2924,7 +2955,7 @@ function rankWidget(r, family) {
     w.addSpacer();
     return w;
   }
-  const w = baseWidget(url, null, `dove ${r.label}`);
+  const w = baseWidget(url, `Dove ${r.label}`);
   const max = family === 'small' ? 4 : family === 'large' ? 10 : 4;
   const list = [...r.day.vai.map((x) => [x, 'circle.fill', C.ok]), ...r.day.cautela.map((x) => [x, 'triangle.fill', C.warn])].slice(0, max);
   if (!list.length) {
@@ -2942,17 +2973,13 @@ function rankWidget(r, family) {
       symbol(line, 'snowflake', 10, C.ice);
       line.addSpacer(3);
     }
-    text(line, `${Math.round(x.summary.snow3)} cm`, family === 'small' ? 11 : 12, C.ice, 'bold');
-    if (family !== 'small') {
-      line.addSpacer(10);
-      const cell = row(line);
-      cell.size = new Size(14, 16);
-      text(cell, x.bulletinMax ?? '–', 12, x.bulletinMax >= 3 ? C.warn : C.muted, 'bold');
-    }
+    text(line, family === 'small' ? Math.round(x.summary.snow3) : `${Math.round(x.summary.snow3)} cm`, family === 'small' ? 11 : 12, C.ice, 'bold');
+    line.addSpacer(family === 'small' ? 5 : 10);
+    gradeBadge(line, x.bulletinMax, family === 'small');
   });
   if (family === 'large' && list.length) {
     w.addSpacer(12);
-    text(w, 'cm di neve in 3 giorni · numero = grado valanghe', 10, C.muted);
+    text(w, `Neve: 2 giorni prima + ${r.label}`, 10, C.muted);
   }
   w.addSpacer();
   w.refreshAfterDate = new Date(Date.now() + 3 * 60 * 60000);

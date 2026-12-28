@@ -26,6 +26,7 @@ ENTRIES.forEach(add);
 const out = [
   '// Polvere: widget per Scriptable. File creato da scripts/build-widget.js, non modificarlo a mano.',
   read('widget/shim.js'),
+  `const ICON_PNG = '${read('widget/icon.b64').trim()}';`,
   'const P = {};',
   ...chunks,
   read('widget/src.js'),
