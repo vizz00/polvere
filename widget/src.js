@@ -7,7 +7,7 @@ const RADIUS_KM = 130;
 
 const C = {
   bg: new Color('#0a1530'), bg2: new Color('#13214a'), text: new Color('#f2f7ff'), muted: new Color('#93a6cf'),
-  ice: new Color('#8fe3ff'), warn: new Color('#ffb35c'),
+  ice: new Color('#8fe3ff'), line: new Color('#22356a'), warn: new Color('#ffb35c'),
 };
 const { loadForecast, loadAdviceForecast, advicePlaces, withinRadius, roundCm, PRESETS, LEGNANO, slug } = P;
 
@@ -48,6 +48,22 @@ function column(parent) {
   return s;
 }
 
+/** Riga o colonna centrata: spazi elastici ai due lati. */
+function centered(parent, fill) {
+  const r = row(parent);
+  r.addSpacer();
+  fill(r);
+  r.addSpacer();
+  return r;
+}
+/** Stack a larghezza fissa con il contenuto allineato a destra. */
+function rightCell(parent, width, height, fill) {
+  const c = row(parent);
+  c.size = new Size(width, height);
+  c.addSpacer();
+  fill(c);
+}
+
 function baseWidget(url, title) {
   const w = new ListWidget();
   const g = new LinearGradient();
@@ -55,18 +71,18 @@ function baseWidget(url, title) {
   g.locations = [0, 1];
   w.backgroundGradient = g;
   w.url = url;
-  w.setPadding(14, 14, 14, 14);
+  w.setPadding(14, 15, 14, 15);
   const h = row(w);
   text(h, title, 14, C.text, 'bold');
   h.addSpacer();
   text(h, 'p', 15, C.text, 'bold');
   text(h, '.', 15, C.ice, 'bold');
-  w.addSpacer(8);
   return w;
 }
 
 function failWidget(url, title) {
   const w = baseWidget(url, title);
+  w.addSpacer(8);
   text(w, 'Dati non disponibili', 13, C.muted);
   text(w, 'Riprova più tardi', 11, C.muted);
   w.addSpacer();
@@ -79,17 +95,16 @@ async function homeData() {
   return data.byPlace[HOME.id].valle;
 }
 
-/** I prossimi 3 giorni in colonne: giorno, cielo e sotto massima/minima su una riga. */
+/** I prossimi 3 giorni in tre colonne uguali: giorno, cielo, massima/minima. */
 function nextDays(parent, days, small) {
-  days.slice(1, 4).forEach((d, i) => {
-    if (i) { if (small) parent.addSpacer(); else parent.addSpacer(12); }
+  days.slice(1, 4).forEach((d) => {
     const c = column(parent);
-    text(c, weekday(d.date), 9, C.muted);
-    c.addSpacer(3);
+    centered(c, (r) => text(r, weekday(d.date), small ? 10 : 11, C.muted));
+    c.addSpacer(small ? 3 : 8);
     const [ic, col] = sky(d.rain, d.cloud, d.tMax);
-    symbol(c, ic, small ? 13 : 15, col);
-    c.addSpacer(3);
-    text(c, `${deg(d.tMax)}/${deg(d.tMin)}`, small ? 10 : 11, C.text);
+    centered(c, (r) => symbol(r, ic, small ? 15 : 22, col));
+    c.addSpacer(small ? 3 : 8);
+    centered(c, (r) => text(r, `${deg(d.tMax)}/${deg(d.tMin)}`, small ? 11 : 12, C.text));
   });
 }
 
@@ -98,36 +113,61 @@ function homeWidget(s, family) {
   const today = s.days[0];
   const now = s.now || {};
   const [icon, color] = sky((now.precip ?? 0) > 0.1 ? 9 : 0, now.cloud, now.temp);
+  const temp = deg(now.temp ?? today.tMax);
+  w.addSpacer();
   if (family === 'small') {
     const top = row(w);
-    text(top, deg(now.temp ?? today.tMax), 40, C.text, 'bold');
-    top.addSpacer(6);
+    text(top, temp, 40, C.text, 'bold');
+    top.addSpacer(7);
     symbol(top, icon, 30, color);
     top.addSpacer();
+    // Massima chiara e minima spenta, come nella colonna di ogni giorno.
     const mm = column(top);
-    text(mm, `max ${deg(today.tMax)}`, 11, C.muted);
-    text(mm, `min ${deg(today.tMin)}`, 11, C.muted);
-    w.addSpacer(9);
+    mm.size = new Size(30, 34);
+    rightCell(mm, 30, 17, (c) => text(c, deg(today.tMax), 13, C.text, 'bold'));
+    rightCell(mm, 30, 17, (c) => text(c, deg(today.tMin), 13, C.muted));
+    w.addSpacer();
+    rule(w);
+    w.addSpacer(8);
     nextDays(row(w), s.days, true);
   } else {
-    const top = row(w);
-    const left = column(top);
+    const body = row(w);
+    const left = column(body);
+    left.size = new Size(128, 96);
     const big = row(left);
-    text(big, deg(now.temp ?? today.tMax), 38, C.text, 'bold');
-    big.addSpacer(6);
-    symbol(big, icon, 24, color);
-    text(left, `max ${deg(today.tMax)}  min ${deg(today.tMin)}`, 12, C.muted);
+    text(big, temp, 44, C.text, 'bold');
+    big.addSpacer(8);
+    symbol(big, icon, 32, color);
+    big.addSpacer();
+    left.addSpacer(4);
+    const mm = row(left);
+    text(mm, deg(today.tMax), 13, C.text, 'bold');
+    text(mm, `/${deg(today.tMin)}`, 13, C.muted);
+    mm.addSpacer();
+    left.addSpacer(3);
     const extra = row(left);
     const rain = today.rain ?? 0;
     if (rain >= 0.5) { symbol(extra, 'drop.fill', 11, C.ice); extra.addSpacer(3); text(extra, `${Math.round(rain) || 1} mm`, 12, C.ice); extra.addSpacer(8); }
     const wind = today.wind?.speed;
-    if (wind != null) { symbol(extra, 'wind', 12, C.muted); extra.addSpacer(3); text(extra, `${Math.round(wind)} km/h`, 12, C.muted); }
-    top.addSpacer();
-    nextDays(top, s.days, false);
+    if (wind != null) { symbol(extra, 'wind', 12, C.muted); extra.addSpacer(4); text(extra, `${Math.round(wind)} km/h`, 12, C.muted); }
+    extra.addSpacer();
+    const sep = body.addStack();
+    sep.size = new Size(1, 74);
+    sep.backgroundColor = C.line;
+    body.addSpacer(4);
+    nextDays(body, s.days, false);
+    w.addSpacer();
   }
-  w.addSpacer();
   w.refreshAfterDate = new Date(Date.now() + 60 * 60000);
   return w;
+}
+
+/** Filo orizzontale: separa adesso dai prossimi giorni. */
+function rule(parent) {
+  const l = parent.addStack();
+  l.size = new Size(0, 1);
+  l.backgroundColor = C.line;
+  l.addSpacer();
 }
 
 // ---------- classifica: solo la neve dei prossimi 3 giorni (oggi, domani, dopodomani) ----------
@@ -153,21 +193,44 @@ function shortName(name, family) {
   return family === 'small' ? n.replace('Passo del ', 'P. ').replace('Chiesa in ', '').replace('Rif. ', '') : n;
 }
 
+// Stessa scala della neve dell'app: blu, poi viola quando è tanta.
+const snowColor = (cm) => new Color(cm >= 30 ? '#b26bff' : cm >= 20 ? '#8f6bff' : cm >= 10 ? '#6f8dff' : cm >= 5 ? '#4f7cff' : '#3b5bb5');
+const BAR = 72;
+
+/** Barra lunga quanto la neve, rispetto al posto che ne ha di più (almeno 30 cm a barra piena). */
+function snowBar(parent, cm, top) {
+  const track = row(parent);
+  track.size = new Size(BAR, 5);
+  track.cornerRadius = 2.5;
+  track.backgroundColor = C.line;
+  const fill = track.addStack();
+  fill.size = new Size(Math.max(5, Math.round((BAR * cm) / Math.max(top, 30))), 5);
+  fill.cornerRadius = 2.5;
+  fill.backgroundColor = snowColor(cm);
+  track.addSpacer();
+}
+
 function rankWidget(r, family) {
   const w = baseWidget(APP_URL, 'Neve 3 giorni');
   if (r.empty || !r.list.length) {
+    w.addSpacer();
     text(w, r.empty ? `Nessun posto entro ${r.radius} km` : 'Niente neve in arrivo', 13, C.muted);
     w.addSpacer();
     return w;
   }
-  r.list.slice(0, family === 'large' ? 11 : 4).forEach((x, i) => {
-    if (i) w.addSpacer(family === 'large' ? 11 : 7);
+  const small = family === 'small';
+  w.addSpacer(small ? 6 : 8);
+  r.list.slice(0, family === 'large' ? 10 : 4).forEach((x, i) => {
+    if (i) w.addSpacer();
     const line = row(w);
-    text(line, shortName(x.name, family), family === 'small' ? 12 : 14, C.text, 'bold');
+    text(line, shortName(x.name, family), small ? 12 : 14, C.text, i ? 'medium' : 'bold');
     line.addSpacer();
-    text(line, `${x.cm} cm`, family === 'small' ? 11 : 13, C.ice, 'bold');
+    if (!small) {
+      snowBar(line, x.cm, r.list[0].cm);
+      line.addSpacer(10);
+    }
+    rightCell(line, small ? 36 : 44, small ? 16 : 18, (c) => text(c, `${x.cm} cm`, small ? 11 : 13, C.ice, 'bold'));
   });
-  w.addSpacer();
   w.refreshAfterDate = new Date(Date.now() + 3 * 60 * 60000);
   return w;
 }
