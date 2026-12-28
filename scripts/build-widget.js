@@ -4,7 +4,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 
 const root = new URL('../', import.meta.url);
 const read = (p) => readFileSync(new URL(p, root), 'utf8');
-const ENTRIES = ['forecast', 'avalanche', 'window', 'advice', 'presets', 'stations', 'geo'];
+const ENTRIES = ['forecast', 'snow', 'advice', 'presets', 'geo'];
 const IMPORT = /^import\s*\{([^}]*)\}\s*from\s*'\.\/([\w-]+)\.js';[^\n]*$/gm;
 
 const done = new Set();
@@ -26,7 +26,6 @@ ENTRIES.forEach(add);
 const out = [
   '// Polvere: widget per Scriptable. File creato da scripts/build-widget.js, non modificarlo a mano.',
   read('widget/shim.js'),
-  `const ICON_PNG = '${read('widget/icon.b64').trim()}';`,
   'const P = {};',
   ...chunks,
   read('widget/src.js'),

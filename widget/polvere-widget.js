@@ -25,7 +25,6 @@ const fetch = async (url) => {
   return { ok: status >= 200 && status < 300, status, json: async () => JSON.parse(body) };
 };
 
-const ICON_PNG = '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';
 const P = {};
 // ----- js/snow.js -----
 (() => {
@@ -1116,750 +1115,6 @@ async function loadClouds(place, band, { force = false } = {}) {
 
 Object.assign(P, { FORECAST_DAYS, DETAIL_DAYS, PAST_DAYS, overviewBand, buildUrl, loadForecast, cachedForecast, loadAdviceForecast, cachedBand, loadDetail, loadClouds });
 })();
-// ----- js/avalanche.js -----
-(() => {
-// Grado di pericolo valanghe ufficiale per micro-zona, dai bollettini EAWS.
-//
-// Fonte unica e aperta (CC BY 4.0) per AINEVA (Valle d'Aosta, Piemonte, Lombardia),
-// SLF (Svizzera) e gli altri servizi europei:
-//   https://static.avalanche.report/eaws_bulletins/eaws_bulletins/<giorno>/<giorno>-<regione>.it.json
-// Confini delle micro-zone (per i posti senza zona fissa):
-//   https://regions.avalanches.org/micro-regions/<regione>_micro-regions.geojson.json
-//
-// Qui si leggono solo i valori ufficiali: grado, quota limite, mattino/pomeriggio,
-// problemi valanghivi. Nessuna interpretazione.
-
-const BULLETIN_BASE = 'https://static.avalanche.report/eaws_bulletins/eaws_bulletins';
-const REGIONS_BASE = 'https://regions.avalanches.org';
-const CACHE_KEY = 'mm.avalanche.v2';
-const ZONE_CACHE_KEY = 'mm.avalanche-zones.v1';
-const MAX_AGE_MS = 30 * 60 * 1000; // i bollettini escono verso le 17 e (SLF) alle 8
-
-// Scala europea a 5 gradi, nomi ufficiali italiani.
-const DANGER = {
-  low: { level: 1, label: 'Debole' },
-  moderate: { level: 2, label: 'Moderato' },
-  considerable: { level: 3, label: 'Marcato' },
-  high: { level: 4, label: 'Forte' },
-  very_high: { level: 5, label: 'Molto forte' },
-  no_snow: { level: 0, label: 'Senza neve' },
-  no_rating: { level: null, label: 'Non valutato' },
-};
-
-// Tipi di problema valanghivo EAWS, nomi ufficiali italiani.
-const PROBLEMS = {
-  new_snow: 'Neve fresca',
-  wind_slab: 'Neve ventata',
-  persistent_weak_layers: 'Strati deboli persistenti',
-  wet_snow: 'Neve bagnata',
-  gliding_snow: 'Valanghe di slittamento',
-  cornices: 'Cornici',
-  no_distinct_problem: 'Nessun problema evidente',
-  favourable_situation: 'Situazione favorevole',
-};
-
-const PERIODS = { all_day: 'Tutto il giorno', earlier: 'Mattino', later: 'Pomeriggio' };
-const ASPECT_ORDER = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
-const ASPECT_IT = { N: 'N', NE: 'NE', E: 'E', SE: 'SE', S: 'S', SW: 'SO', W: 'O', NW: 'NO' };
-
-// ---------- date ----------
-
-// Giorno del calendario in Italia (YYYY-MM-DD): i bollettini sono archiviati per giorno di validità.
-function romeDate(date = new Date(), addDays = 0) {
-  const d = new Date(date.getTime() + addDays * 86400000);
-  return new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Rome', year: 'numeric', month: '2-digit', day: '2-digit' }).format(d);
-}
-
-// lang 'it' esiste per AINEVA, SLF e altri; alcuni servizi (es. Francia) hanno solo il file senza lingua.
-function bulletinUrl(day, region, lang = 'it') {
-  return `${BULLETIN_BASE}/${day}/${day}-${region}${lang ? `.${lang}` : ''}.json`;
-}
-
-// Cartine ufficiali AINEVA (immagini pubblicate col bollettino, stesse del sito bollettini.aineva.it).
-// fd = giorno intero; am/pm = mattino/pomeriggio quando il bollettino li separa.
-const AINEVA_FILES = 'https://bollettini.aineva.it/albina_files';
-const AINEVA_REGIONS = ['IT-21', 'IT-23', 'IT-25', 'IT-32-BZ', 'IT-32-TN', 'IT-34', 'IT-36', 'IT-57'];
-const isAineva = (region) => AINEVA_REGIONS.includes(region);
-function ainevaMapUrl(day, region, period = 'fd', ext = 'webp') {
-  return `${AINEVA_FILES}/${day}/${period}_${region}_map.${ext}`;
-}
-// Cartina della singola area del bollettino (la zona del posto e quelle con lo stesso grado).
-function ainevaBulletinMapUrl(day, region, bulletinId, ext = 'webp') {
-  return `${AINEVA_FILES}/${day}/${region}_${bulletinId}.${ext}`;
-}
-
-// Codici dei servizi EAWS quando differiscono da quello della regione salvata nel posto.
-const PROVIDER_ALIAS = { DE: 'DE-BY' };
-const providerCode = (region) => PROVIDER_ALIAS[region] || region;
-
-// ---------- lettura del bollettino ----------
-
-// Il bollettino che copre la micro-zona; se ce ne sono più di uno (es. aggiornamento SLF del mattino)
-// vale quello pubblicato per ultimo.
-function findBulletin(json, zoneId) {
-  const list = (json?.bulletins || []).filter((b) => (b.regions || []).some((r) => r.regionID === zoneId));
-  list.sort((a, b) => String(b.publicationTime).localeCompare(String(a.publicationTime)));
-  return list[0] || null;
-}
-
-function boundText(v) {
-  if (v == null || v === '') return null;
-  if (v === 'treeline') return 'limite del bosco';
-  const n = Number(v);
-  return Number.isFinite(n) ? `${n} m` : String(v);
-}
-
-// "sopra 2400 m", "sotto il limite del bosco", "tra 1800 e 2400 m", "tutte le quote"
-function elevationText(elev) {
-  const lo = boundText(elev?.lowerBound);
-  const up = boundText(elev?.upperBound);
-  if (lo && up) return `tra ${lo.replace(/ m$/, '')} e ${up}`;
-  if (lo) return lo === 'limite del bosco' ? 'sopra il limite del bosco' : `sopra ${lo}`;
-  if (up) return up === 'limite del bosco' ? 'sotto il limite del bosco' : `sotto ${up}`;
-  return 'tutte le quote';
-}
-
-// Quota numerica usata solo per ordinare le righe dall'alto al basso.
-function sortKey(elev) {
-  const n = (v) => (v === 'treeline' ? 2000 : Number(v));
-  if (elev?.lowerBound != null) return n(elev.lowerBound) + 1;
-  if (elev?.upperBound != null) return n(elev.upperBound) - 1;
-  return 0;
-}
-
-// Testi dei previsori: i tag HTML (SLF) diventano interruzioni, i doppi spazi separano i paragrafi.
-function cleanText(v) {
-  if (typeof v !== 'string') return [];
-  return v
-    .replace(/<[^>]*>/g, '  ')
-    .replace(/&nbsp;/g, ' ')
-    .split(/\s{2,}|\n+/)
-    .map((x) => x.trim())
-    .filter(Boolean);
-}
-
-const SMALL = new Set(['e', 'di', 'del', 'della', 'dello', 'dei', 'delle', 'da', 'a', 'in', 'la', 'le', 'il', 'al', 'ai']);
-// "D - CERVINIA E ALTA VALPELLINE" -> "Cervinia e Alta Valpelline"
-function zoneLabel(name) {
-  const cap = (w) => w.charAt(0).toUpperCase() + w.slice(1);
-  return String(name || '')
-    .replace(/^[A-Z]\s+-\s+/, '')
-    .toLowerCase()
-    .split(/\s+/)
-    .map((w, i) =>
-      w
-        .split(/([-'’])/)
-        .map((part, j) => ((i > 0 && j === 0 && SMALL.has(part)) || (j === 0 && part.length === 1 && /['’]/.test(w[1] || '')) ? part : /^[-'’]$/.test(part) ? part : cap(part)))
-        .join(''),
-    )
-    .join(' ');
-}
-
-// Le 10 situazioni tipo AINEVA ("DP6" nel file = st.6), nomi dalla pagina bollettini.aineva.it/education/danger-patterns.
-const SITUAZIONI_TIPO = {
-  1: 'strato debole persistente basale',
-  2: 'neve da slittamento',
-  3: 'pioggia su neve',
-  4: 'freddo su caldo / caldo su freddo',
-  5: 'neve dopo un lungo periodo di freddo',
-  6: 'neve a debole coesione e vento',
-  7: 'passaggio da poca a molta neve',
-  8: 'brina di superficie sepolta',
-  9: 'neve pallottolare sepolta',
-  10: 'situazione primaverile',
-};
-const SITUAZIONE_TIPO_URL = (n) => `https://bollettini.aineva.it/education/danger-patterns#dp${n}`;
-const dangerPatternNumber = (code) => {
-  const m = /^DP\s*(\d+)$/i.exec(String(code));
-  return m ? Number(m[1]) : null;
-};
-
-const TENDENCY = { decreasing: 'in diminuzione', steady: 'stabile', increasing: 'in aumento' };
-const FREQUENCY = { nearly_none: 'pochissimi', few: 'pochi', some: 'alcuni', many: 'molti' };
-const STABILITY = { good: 'buona', fair: 'discreta', poor: 'scarsa', very_poor: 'molto scarsa' };
-const SIZE = { 1: 'piccole', 2: 'medie', 3: 'grandi', 4: 'molto grandi', 5: 'estreme' };
-
-const SUBDIVISION = { plus: '+', minus: '−', neutral: '=' };
-
-function ratingRow(r) {
-  const d = DANGER[r.mainValue] || { level: null, label: r.mainValue || 'n.d.' };
-  const sub = SUBDIVISION[r.customData?.CH?.subdivision] || '';
-  return { key: r.mainValue, level: d.level, label: d.label, sub, where: elevationText(r.elevation), sort: sortKey(r.elevation) };
-}
-
-function aspectsText(list) {
-  if (!list?.length) return '';
-  if (list.length >= 8) return 'tutte le esposizioni';
-  return ASPECT_ORDER.filter((a) => list.includes(a)).map((a) => ASPECT_IT[a]).join(' ');
-}
-
-// Riassunto per la micro-zona: solo i campi ufficiali, pronti da mostrare.
-function summarizeBulletin(json, zoneId) {
-  const b = findBulletin(json, zoneId);
-  if (!b) return null;
-  const ratings = b.dangerRatings || [];
-  const hasSplit = ratings.some((r) => r.validTimePeriod === 'earlier' || r.validTimePeriod === 'later');
-  const periodIds = hasSplit ? ['earlier', 'later'] : ['all_day'];
-  const periods = periodIds
-    .map((p) => ({
-      id: p,
-      label: PERIODS[p],
-      rows: ratings
-        .filter((r) => (r.validTimePeriod || 'all_day') === p || (hasSplit && (r.validTimePeriod || 'all_day') === 'all_day'))
-        .map(ratingRow)
-        .sort((x, y) => y.sort - x.sort),
-    }))
-    .filter((p) => p.rows.length);
-  const levels = periods.flatMap((p) => p.rows.map((r) => r.level)).filter((l) => l != null);
-  const zone = b.regions.find((r) => r.regionID === zoneId);
-  return {
-    zoneId,
-    zoneName: zone?.name && zone.name !== zoneId ? zone.name : null,
-    day: b.customData?.ALBINA?.mainDate || null,
-    bulletinId: b.bulletinID,
-    publicationTime: b.publicationTime || null,
-    validFrom: b.validTime?.startTime || null,
-    validTo: b.validTime?.endTime || null,
-    unscheduled: !!b.unscheduled,
-    provider: b.source?.provider?.name || null,
-    providerUrl: b.source?.provider?.website || null,
-    max: levels.length ? Math.max(...levels) : null,
-    periods,
-    // Testi del previsore (quando il servizio li pubblica: AINEVA e SLF)
-    headline: cleanText(b.avalancheActivity?.highlights),
-    activity: cleanText(b.avalancheActivity?.comment),
-    snowpack: cleanText(b.snowpackStructure?.comment),
-    weather: cleanText(b.weatherForecast?.comment),
-    tendency: (b.tendency || [])[0]
-      ? {
-          type: b.tendency[0].tendencyType || null,
-          label: TENDENCY[b.tendency[0].tendencyType] || null,
-          text: cleanText(b.tendency[0].highlights || b.tendency[0].comment),
-          day: b.tendency[0].validTime?.startTime ? romeDate(new Date(b.tendency[0].validTime.startTime), 0) : null,
-        }
-      : null,
-    patterns: (b.customData?.LWD_Tyrol?.dangerPatterns || []).map(dangerPatternNumber).filter((n) => n != null),
-    zones: (b.regions || []).map((r) => (/^IT-\d+-[A-Z]{2}-\d+$/.test(r.name) ? '' : zoneLabel(r.name))).filter(Boolean).sort((x, y) => x.localeCompare(y, 'it')),
-    problems: (b.avalancheProblems || []).map((p) => ({
-      size: SIZE[p.avalancheSize] || null,
-      sizeN: p.avalancheSize || null,
-      frequency: FREQUENCY[p.frequency] || null,
-      stability: STABILITY[p.snowpackStability] || null,
-      note: cleanText(p.comment),
-      type: p.problemType,
-      label: PROBLEMS[p.problemType] || p.problemType,
-      where: elevationText(p.elevation),
-      aspects: aspectsText(p.aspects),
-      aspectList: p.aspects || [],
-      elevation: p.elevation || null,
-      period: p.validTimePeriod && p.validTimePeriod !== 'all_day' ? PERIODS[p.validTimePeriod] : null,
-    })),
-  };
-}
-
-// ---------- micro-zona da coordinate ----------
-
-function inRing(x, y, ring) {
-  let inside = false;
-  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
-    const [xi, yi] = ring[i];
-    const [xj, yj] = ring[j];
-    if (yi > y !== yj > y && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) inside = !inside;
-  }
-  return inside;
-}
-
-function inPolygon(x, y, rings) {
-  return inRing(x, y, rings[0]) && !rings.slice(1).some((h) => inRing(x, y, h));
-}
-
-// Le micro-zone cambiano nel tempo: il file contiene anche quelle vecchie con start_date/end_date.
-function validOn(props, day) {
-  return (!props.start_date || props.start_date <= day) && (!props.end_date || props.end_date > day);
-}
-
-function zoneInGeojson(geojson, lat, lon, day = romeDate()) {
-  for (const f of geojson?.features || []) {
-    if (!f.geometry || !validOn(f.properties || {}, day)) continue;
-    const g = f.geometry;
-    const polys = g.type === 'Polygon' ? [g.coordinates] : g.type === 'MultiPolygon' ? g.coordinates : [];
-    if (polys.some((p) => inPolygon(lon, lat, p))) return f.properties.id;
-  }
-  return null;
-}
-
-// Con poco segnale una richiesta può restare appesa: oltre 20 secondi si rinuncia
-// (e si usa l'ultima copia salvata del bollettino).
-function fetchTimeout(url, opts = {}, ms = 20000) {
-  const ctrl = new AbortController();
-  const timer = setTimeout(() => ctrl.abort(), ms);
-  return fetch(url, { ...opts, signal: ctrl.signal }).finally(() => clearTimeout(timer));
-}
-
-const memo = new Map();
-async function getJson(url) {
-  if (!memo.has(url)) {
-    memo.set(
-      url,
-      fetchTimeout(url).then((r) => {
-        if (r.status === 404) return null;
-        if (!r.ok) throw new Error(`HTTP ${r.status} ${url}`);
-        return r.json();
-      }),
-    );
-  }
-  try {
-    return await memo.get(url);
-  } catch (err) {
-    memo.delete(url);
-    throw err;
-  }
-}
-
-function readStore(key) {
-  try {
-    return JSON.parse(localStorage.getItem(key) || 'null');
-  } catch {
-    return null;
-  }
-}
-function writeStore(key, value) {
-  try {
-    localStorage.setItem(key, JSON.stringify(value));
-  } catch {
-    /* ignorato */
-  }
-}
-
-// Riquadri grossolani (sud, nord, ovest, est) dei servizi con micro-zone: servono solo a scegliere
-// quali file di confini scaricare quando la regione del posto non è nota.
-const REGION_BOXES = {
-  CH: [45.8, 47.85, 5.95, 10.5],
-  'IT-23': [45.4, 45.99, 6.8, 7.95],
-  'IT-21': [44.0, 46.5, 6.6, 9.0],
-  'IT-25': [45.0, 46.7, 8.4, 10.6],
-  'IT-32-BZ': [46.2, 47.1, 10.3, 12.5],
-  'IT-32-TN': [45.65, 46.55, 10.4, 11.95],
-  'IT-34': [45.5, 46.7, 11.6, 13.1],
-  'IT-36': [45.5, 46.7, 12.3, 13.9],
-};
-function candidateRegions(lat, lon) {
-  return Object.entries(REGION_BOXES)
-    .filter(([, [s, n, w, e]]) => lat >= s && lat <= n && lon >= w && lon <= e)
-    .map(([code]) => code);
-}
-
-// Micro-zona EAWS che contiene il punto. Restituisce { id, name } oppure null.
-// `region` è il codice EAWS del servizio (IT-23, IT-21, IT-25, CH, FR, AT-07, IT-32-BZ…).
-async function zoneForPoint(lat, lon, region) {
-  const cacheKey = `${region}:${lat.toFixed(4)},${lon.toFixed(4)}`;
-  const cache = readStore(ZONE_CACHE_KEY) || {};
-  if (cache[cacheKey]) return cache[cacheKey];
-  if (!region || region === 'ALTRO') {
-    // Regione non nota (es. la ricerca inversa non ha risposto quando il posto è stato aggiunto):
-    // si prova con i servizi che coprono quel punto e vale il primo che lo contiene.
-    for (const code of candidateRegions(lat, lon)) {
-      const zone = await zoneForPoint(lat, lon, code);
-      if (zone) {
-        const found = { ...zone, region: code };
-        writeStore(ZONE_CACHE_KEY, { ...(readStore(ZONE_CACHE_KEY) || {}), [cacheKey]: found });
-        return found;
-      }
-    }
-    return null;
-  }
-  let geo = null;
-  try {
-    geo = await getJson(`${REGIONS_BASE}/micro-regions/${providerCode(region)}_micro-regions.geojson.json`);
-  } catch (err) {
-    console.warn(err); // zona non coperta da EAWS
-    return null;
-  }
-  const id = geo ? zoneInGeojson(geo, lat, lon) : null;
-  if (!id) return null;
-  let name = null;
-  try {
-    const names = await getJson(`${REGIONS_BASE}/micro-regions_names/it.json`);
-    name = names?.[id] || null;
-  } catch {
-    /* il nome è facoltativo */
-  }
-  const zone = { id, name };
-  writeStore(ZONE_CACHE_KEY, { ...cache, [cacheKey]: zone });
-  return zone;
-}
-
-async function zoneForPlace(place) {
-  if (place.avalancheZone) return { id: place.avalancheZone, name: place.avalancheZoneName || null };
-  if (!place.region || place.lat == null || place.lon == null) return null;
-  return zoneForPoint(place.lat, place.lon, place.region);
-}
-
-// ---------- caricamento per tutti i posti ----------
-
-// Per ogni posto: micro-zona, bollettino di oggi e (dopo le 17 circa) di domani.
-// Risultato: { fetchedAt, today, tomorrow, byPlace: { [id]: { zone, today, tomorrow, error } } }
-async function loadAvalanche(places, { force = false, day = null, store = CACHE_KEY } = {}) {
-  const today = day || romeDate();
-  const tomorrow = romeDate(new Date(`${today}T12:00:00Z`), 1);
-  const key = `${today}|${places.map((p) => `${p.id}:${p.region}:${p.avalancheZone || `${p.lat},${p.lon}`}`).join(';')}`;
-  const cached = readStore(store);
-  if (!force && cached?.key === key && Date.now() - cached.fetchedAt < MAX_AGE_MS) return cached;
-
-  const files = new Map(); // `${giorno}|${regione}` -> json | null
-  const file = (d, region) => {
-    const k = `${d}|${region}`;
-    if (!files.has(k)) {
-      const code = providerCode(region);
-      files.set(k, getJsonFresh(bulletinUrl(d, code)).then((j) => j ?? getJsonFresh(bulletinUrl(d, code, ''))));
-    }
-    return files.get(k);
-  };
-
-  const byPlace = {};
-  let anyOk = false;
-  await Promise.all(
-    places.map(async (place) => {
-      const entry = { zone: null, today: null, tomorrow: null, error: null };
-      byPlace[place.id] = entry;
-      try {
-        entry.zone = await zoneForPlace(place);
-        if (!entry.zone) return;
-        const region = entry.zone.region || place.region;
-        const [a, b] = await Promise.all([file(today, region), day ? null : file(tomorrow, region)]);
-        entry.today = a ? summarizeBulletin(a, entry.zone.id) : null;
-        entry.tomorrow = b ? summarizeBulletin(b, entry.zone.id) : null;
-        if (!entry.zone.name) entry.zone.name = entry.today?.zoneName || entry.tomorrow?.zoneName || null;
-        anyOk = true;
-      } catch (err) {
-        console.error(err);
-        entry.error = 'Bollettino non scaricato.';
-      }
-    }),
-  );
-
-  const result = { key, fetchedAt: Date.now(), today, tomorrow: day ? null : tomorrow, byPlace };
-  if (!day && anyOk) writeStore(store, result);
-  if (!anyOk && cached?.byPlace && !day) return { ...cached, stale: true };
-  return result;
-}
-
-// I bollettini si aggiornano: niente memo tra un caricamento e l'altro.
-async function getJsonFresh(url) {
-  const r = await fetchTimeout(url, { cache: 'no-cache' });
-  if (r.status === 404 || r.status === 403) return null; // nessun bollettino per quel giorno
-  if (!r.ok) throw new Error(`HTTP ${r.status} ${url}`);
-  return r.json();
-}
-
-Object.assign(P, { DANGER, PROBLEMS, romeDate, bulletinUrl, AINEVA_REGIONS, isAineva, ainevaMapUrl, ainevaBulletinMapUrl, providerCode, findBulletin, elevationText, cleanText, zoneLabel, SITUAZIONI_TIPO, SITUAZIONE_TIPO_URL, dangerPatternNumber, summarizeBulletin, zoneInGeojson, getJson, candidateRegions, zoneForPoint, loadAvalanche, getJsonFresh });
-})();
-// ----- js/window.js -----
-(() => {
-// "Prossimi 3 giorni": i segnali di pericolo di oggi, domani e dopodomani (neve fresca, accumuli,
-// pioggia, niente rigelo, primo sole) e, senza pericoli, se il meteo è buono per uscire.
-// Ogni numero è quello su cui i modelli meteo sono d'accordo: un modello che "spara" da solo non conta.
-//
-// Calcoli puri (nessun DOM, nessuna rete), provati con `node --test`.
-// Le regole e le soglie vengono da:
-// - SLF, "Achtung Lawinen!" (2022): neve fresca critica in 3 giorni, vento forte > 40 km/h,
-//   accumuli di neve ventata (più pericolosi durante e subito dopo il vento), pioggia, riscaldamento, rigelo.
-// - EAWS, problemi valanghivi tipici; avalanche.report, i 10 Gefahrenmuster (gm.3, gm.6, gm.10).
-// Il bollettino ufficiale, quando c'è, decide il segno del giorno.
-
-const RULES = {
-  // Neve fresca: peso dei giorni (oggi, ieri, 2 giorni fa). Il peso è una scelta nostra:
-  // la neve nuova è più pericolosa durante e subito dopo la nevicata, poi si assesta (EAWS).
-  snowWeights: [1, 1, 0.5],
-  // Neve fresca in 1-3 giorni (cm): da 50 cm in su ▲ arancione, sotto nessun segnale (scelta di Riccardo, 17/12):
-  // le previsioni di neve alta sono quasi sempre più alte del reale, quindi niente ✕ rossa per la neve.
-  freshWarn: 50,
-  // Con un fondo rimasto secco bastano 10 cm per ▲ (vedi weakBase).
-  weakBaseMin: 10,
-  strongWind: 40, // km/h mentre nevica: "vento forte" SLF, condizioni sfavorevoli
-  moderateWind: 20, // km/h mentre nevica: sotto questo il vento è debole (condizioni favorevoli)
-  coldUnfavorable: -7, // °C mentre nevica: freddo che rende sfavorevole la nevicata (SLF: −5/−10)
-  snowDay: 1, // cm: un giorno con meno neve conta come secco
-  dryBefore: 5, // giorni secchi prima della nevicata: fondo debole (SLF), al massimo ▲
-  // Accumuli: neve soffice degli ultimi 7 giorni che il vento può spostare.
-  softDays: 7,
-  softSnow: 10, // cm di neve soffice perché il vento formi accumuli
-  transportWind: 30, // km/h di vento in cresta che sposta la neve in quantità
-  warmDay: 3, // °C di massima che fanno crosta e azzerano la neve soffice
-  rainMm: 2, // mm di pioggia alla quota in un giorno
-  warmingSnow: 10, // cm caduti nei 2 giorni prima del primo sole
-  sunnyCloud: 40, // % nuvolosità diurna sotto cui il giorno è "sereno"
-  okWind: 30, // km/h: vento alla quota del posto accettabile per uscire
-  days: 3, // segni e segnali solo per oggi, domani e dopodomani: più in là la previsione è troppo incerta
-  // Modelli d'accordo: due modelli stanno nello stesso gruppo se non sono più lontani di così.
-  windGap: 15, // km/h
-};
-
-const SECTORS = ['N', 'NE', 'E', 'SE', 'S', 'SO', 'O', 'NO'];
-
-const sectorIndex = (deg) => Math.round((((deg % 360) + 360) % 360) / 45) % 8;
-
-/** Versanti sottovento (caricati) per un vento che arriva da `deg`: il settore opposto e i due accanto. */
-function leeSectors(deg) {
-  if (deg == null) return [];
-  const c = sectorIndex(deg + 180);
-  return [c - 1, c, c + 1].map((i) => SECTORS[(i + 8) % 8]);
-}
-
-/** Media circolare di direzioni in gradi. */
-function meanDirection(degs) {
-  const v = degs.filter((d) => d != null);
-  if (!v.length) return null;
-  let x = 0;
-  let y = 0;
-  for (const d of v) {
-    x += Math.sin((d * Math.PI) / 180);
-    y += Math.cos((d * Math.PI) / 180);
-  }
-  return (((Math.atan2(x, y) * 180) / Math.PI) + 360) % 360;
-}
-
-// Esposizioni del bollettino (inglese EAWS) → settori italiani.
-const EN_TO_IT = { N: 'N', NE: 'NE', E: 'E', SE: 'SE', S: 'S', SW: 'SO', W: 'O', NW: 'NO' };
-
-const boundM = (v) => (v === 'treeline' ? 2000 : v == null || v === '' ? null : Number(v));
-
-/** Il problema del bollettino riguarda questa quota? */
-function problemAtElevation(problem, elev) {
-  const lo = boundM(problem.elevation?.lowerBound);
-  const up = boundM(problem.elevation?.upperBound);
-  if (lo != null && elev < lo) return false;
-  if (up != null && elev > up) return false;
-  return true;
-}
-
-const sum = (xs) => xs.reduce((a, b) => a + b, 0);
-const median = (xs) => {
-  const v = xs.filter((x) => x != null).sort((a, b) => a - b);
-  if (!v.length) return null;
-  const m = Math.floor(v.length / 2);
-  return v.length % 2 ? v[m] : (v[m - 1] + v[m]) / 2;
-};
-
-// Notte senza rigelo: minima sopra 2 °C, o sopra 0 °C con notte coperta.
-const noRefreeze = (m) => m.tNightMin != null && (m.tNightMin > 2 || (m.tNightMin > 0 && (m.nightCloud ?? 0) >= 60));
-// Giorno che rende la neve dura (non più trasportabile): pioggia, caldo, niente rigelo.
-const hardens = (m) => (m.rain ?? 0) >= RULES.rainMm || (m.tMax ?? -99) >= RULES.warmDay || noRefreeze(m);
-
-/** Neve soffice disponibile alla fine del giorno `k`: neve degli ultimi 7 giorni dopo l'ultimo giorno che l'ha indurita. */
-function softSnowAt(days, k, id) {
-  let soft = 0;
-  for (let j = Math.max(0, k - RULES.softDays + 1); j <= k; j++) {
-    const m = days[j]?.models[id];
-    if (!m) continue;
-    if (hardens(m)) soft = 0;
-    if ((m.rain ?? 0) < RULES.rainMm) soft += m.snow ?? 0;
-  }
-  return soft;
-}
-
-/**
- * Valore su cui i modelli sono d'accordo.
- * I valori in fila formano gruppi: un modello entra nel gruppo se è vicino al precedente (`gap`).
- * Conta il gruppo più numeroso (a parità, il più alto: per prudenza); il risultato è la sua media.
- * Un modello che "spara" da solo resta in un gruppo a parte e non conta.
- */
-function agreed(values, gap) {
-  const v = values.filter((x) => x != null).sort((a, b) => a - b);
-  if (!v.length) return null;
-  const groups = [[v[0]]];
-  for (let i = 1; i < v.length; i++) {
-    if (v[i] - v[i - 1] > gap(v[i - 1], v[i])) groups.push([]);
-    groups.at(-1).push(v[i]);
-  }
-  const best = groups.reduce((g, x) => (x.length >= g.length ? x : g));
-  return sum(best) / best.length;
-}
-const windGap = () => RULES.windGap;
-// Neve e pioggia: lontani se differiscono di più di metà del valore più alto (almeno 5 cm / 2 mm).
-const halfGap = (min) => (a, b) => Math.max(min, b / 2);
-/** Sì/no: vale se lo vede almeno metà dei modelli. */
-const most = (evals, key) => evals.length > 0 && evals.filter((e) => e[key]).length / evals.length >= 0.5;
-
-const round5 = (x) => Math.round(x / 5) * 5;
-const cm = (x) => (x < 10 ? Math.round(x) : round5(x));
-const mm = (x) => (Math.round(x * 2) / 2).toString().replace('.', ',');
-const SECTOR_NAME = { N: 'nord', NE: 'nord-est', E: 'est', SE: 'sud-est', S: 'sud', SO: 'sud-ovest', O: 'ovest', NO: 'nord-ovest' };
-
-/** Valuta un modello per il giorno `index` della lista continua `days` (passati + previsione). */
-function evaluateModel(days, index, id, elev) {
-  const today = days[index].models[id];
-  if (!today) return null;
-  const at = (k) => (k >= 0 ? days[k]?.models[id] : null);
-
-  // --- Neve fresca (SLF): oggi e ieri per intero, 2 giorni fa per metà.
-  const span = [0, 1, 2].map((back) => at(index - back));
-  const snowW = span.reduce((t, m, back) => t + (m?.snow ?? 0) * RULES.snowWeights[back], 0);
-  const snow3 = sum(span.map((m) => m?.snow ?? 0));
-  // Condizioni solo dai giorni in cui nevicava.
-  const snowy = span.filter((m) => m && m.snow >= RULES.snowDay);
-  // Vento in cresta (quota della cima del posto): è lì che la neve viene spostata e pressata.
-  const ridge = (m) => m?.ridgeWindMax ?? m?.windMax ?? 0;
-  const windSnow = snowy.length ? Math.max(...snowy.map(ridge)) : 0;
-  const tSnow = snowy.length ? Math.min(...snowy.map((m) => m.tSnow ?? m.tMin ?? 0)) : 0;
-  // Fondo debole: almeno 5 giorni secchi prima del primo giorno di neve (SLF: vecchia superficie incoerente).
-  let first = -1;
-  for (let back = 2; back >= 0; back--) if ((span[back]?.snow ?? 0) >= RULES.snowDay) { first = index - back; break; }
-  let dry = 0;
-  if (first >= 0) for (let k = first - 1; k >= 0 && at(k) && (at(k).snow ?? 0) < RULES.snowDay; k--) dry++;
-
-  // --- Accumuli: vento in cresta (oggi o ieri) su almeno 10 cm di neve soffice, durante o dopo la nevicata.
-  const transport = [0, 1]
-    .map((back) => ({ k: index - back, m: at(index - back) }))
-    .filter(({ k, m }) => m && m.transportDir != null && softSnowAt(days, k, id) >= RULES.softSnow)
-    .sort((x, y) => ridge(y.m) - ridge(x.m))[0] || null;
-
-  const before = days.slice(Math.max(0, index - 2), index).map((d) => d.models[id]).filter(Boolean);
-  const snowBefore = sum(before.map((m) => m.snow));
-  const sunny = today.cloud != null && today.cloud < RULES.sunnyCloud;
-
-  return {
-    snow3,
-    snowW,
-    windSnow,
-    tSnow,
-    weakBase: dry >= RULES.dryBefore,
-    slabWind: transport ? ridge(transport.m) : 0,
-    transportDir: transport?.m.transportDir ?? null,
-    slabYesterday: transport != null && transport.k < index,
-    rain: today.rain ?? 0,
-    firstSun: snowBefore >= RULES.warmingSnow && sunny && (today.tMax ?? -99) >= 0,
-    noRefreeze: noRefreeze(today),
-    sunny,
-    calm: today.windMax != null && today.windMax < RULES.okWind,
-    freezingOk: today.freezingMax != null ? today.freezingMax < elev : today.tMax != null && today.tMax <= 1,
-    cloud: today.cloud,
-    windMax: today.windMax,
-    freezingMax: today.freezingMax,
-  };
-}
-
-/**
- * Pericoli del giorno `index` di `days` (lista continua: giorni passati + previsione).
- * Ogni numero (neve, vento, pioggia) è quello su cui i modelli sono d'accordo.
- * opzioni:
- *  - aspects: versanti scelti dall'utente per il posto (es. ['N','NE']); se vuoto vale per tutti
- *  - bulletin: riassunto del bollettino di quel giorno (summarizeBulletin) o null
- * Restituisce { status, weatherOk, noBulletin, conditions, signals, loaded, slabSource, snow3 }.
- * status: 'aperta' (nessun pericolo, meteo buono) | 'avvisi' | 'chiusa' | 'meteo' (nessun pericolo, meteo non buono) | 'nd'
- * signals: [{ id, level: 'chiusa' | 'avviso' | 'info', text, icon, value }]
- * Il bollettino, quando c'è, decide il segno: grado 4-5 ✕, grado 3 almeno ▲; i nostri segnali arrivano al massimo a ▲.
- */
-function evaluateDay(days, index, elev, { aspects = [], bulletin = null } = {}) {
-  const ids = Object.keys(days[index]?.models || {});
-  const evals = ids.map((id) => evaluateModel(days, index, id, elev)).filter(Boolean);
-  if (!evals.length) return { status: 'nd', conditions: [], signals: [], loaded: [], closedOn: [], snow3: null };
-
-  const pick = (key, gap) => agreed(evals.map((e) => e[key]), gap);
-  const snow3 = pick('snow3', halfGap(5));
-  const signals = [];
-  const add = (id, level, text, icon, value) => signals.push({ id, level, text, icon, value });
-
-  // 1. Neve fresca: da 50 cm in su ▲ arancione (mai ✕).
-  const snowW = pick('snowW', halfGap(5));
-  if (snowW >= RULES.snowDay) {
-    const head = `Neve ultimi 3 giorni: ${cm(snowW)} cm`;
-    if (snowW >= RULES.freshWarn) add('critical', 'avviso', `${head}|da ${RULES.freshWarn} cm in su: la neve annunciata di solito è meno`, 'snow', `${cm(snowW)} cm`);
-    else if (most(evals, 'weakBase') && snowW >= RULES.weakBaseMin) {
-      add('weakBase', 'avviso', `${head}|su un fondo rimasto secco per ${RULES.dryBefore} giorni o più: può legarsi male`, 'snow', `${cm(snowW)} cm`);
-    }
-  }
-
-  // 2. Accumuli: vento oltre 30 km/h su neve soffice. Versanti dal bollettino se segnala neve ventata.
-  let loaded = [];
-  let slabSource = null;
-  const slabProblem = bulletin?.problems?.find((p) => p.type === 'wind_slab' && problemAtElevation(p, elev));
-  if (slabProblem) {
-    loaded = slabProblem.aspectList.length ? slabProblem.aspectList.map((a) => EN_TO_IT[a] || a) : [...SECTORS];
-    slabSource = 'bollettino';
-  }
-  const slabWind = pick('slabWind', windGap);
-  if (slabWind >= RULES.transportWind) {
-    const near = evals.filter((e) => e.transportDir != null && Math.abs(e.slabWind - slabWind) <= RULES.windGap);
-    const dir = meanDirection(near.map((e) => e.transportDir));
-    if (!slabSource) {
-      loaded = leeSectors(dir);
-      slabSource = 'modelli';
-    }
-    const from = SECTOR_NAME[SECTORS[sectorIndex(dir)]];
-    const where = loaded.length === 8 ? 'su tutti i versanti' : `a ${loaded.map((x) => SECTOR_NAME[x]).join(', ')}`;
-    const mine = !aspects.length || loaded.some((x) => aspects.includes(x));
-    const when = near.filter((e) => e.slabYesterday).length > near.length / 2 ? 'Ieri vento' : 'Vento';
-    add('windSlab', mine ? 'avviso' : 'info', `${when} oltre 30 km/h da ${from}|circa ${Math.round(slabWind)} km/h: possibili accumuli ${where}`, 'wind', `${Math.round(slabWind)}`);
-  }
-
-  // 3. Pioggia su neve.
-  const rain = pick('rain', halfGap(2));
-  if (rain >= RULES.rainMm) add('rain', 'chiusa', `Pioggia: ${mm(rain)} mm|alla quota, la neve si appesantisce e perde coesione`, 'rain', `${mm(rain)} mm`);
-
-  // 4. Niente rigelo notturno.
-  if (most(evals, 'noRefreeze')) add('noRefreeze', 'chiusa', 'Notte sopra 0 °C|niente rigelo, neve molle già dal mattino', 'warm', '');
-
-  // 5. Primo sole forte dopo una nevicata.
-  if (most(evals, 'firstSun')) add('firstSun', 'avviso', 'Primo sole dopo la nevicata|meglio il mattino, attenzione ai versanti al sole', 'sun', '');
-
-  // 6. Bollettino: con il bollettino i nostri segnali arrivano al massimo a ▲; il segno minimo lo dà lui.
-  let floor = null;
-  if (bulletin?.max != null) {
-    for (const s of signals) if (s.level === 'chiusa') s.level = 'avviso';
-    if (bulletin.max >= 4) floor = 'chiusa';
-    else if (bulletin.max === 3) floor = 'avvisi';
-  }
-
-  // Condizioni meteo per uscire.
-  const med = (k) => median(evals.map((e) => e[k]));
-  const conditions = [
-    { id: 'sun', label: 'sole', ok: most(evals, 'sunny'), text: `nuvole ${Math.round(med('cloud') ?? 0)}%` },
-    { id: 'calm', label: 'vento debole', ok: most(evals, 'calm'), text: `vento ${Math.round(med('windMax') ?? 0)} km/h` },
-    {
-      id: 'freezing',
-      label: 'zero termico sotto la quota',
-      ok: most(evals, 'freezingOk'),
-      text: med('freezingMax') != null ? `zero termico ${Math.round(med('freezingMax') / 100) * 100} m` : 'zero termico n.d.',
-    },
-  ];
-  const weatherOk = conditions.every((c) => c.ok);
-
-  let status;
-  if (floor === 'chiusa' || signals.some((s) => s.level === 'chiusa')) status = 'chiusa';
-  else if (floor === 'avvisi' || signals.some((s) => s.level === 'avviso')) status = 'avvisi';
-  else if (!weatherOk) status = 'meteo';
-  else status = 'aperta';
-
-  const closedOn = loaded.filter((s) => !aspects.length || aspects.includes(s));
-  // Senza bollettino (dopodomani, fuori stagione) il giudizio viene solo da meteo e neve.
-  return { status, weatherOk, noBulletin: !bulletin, bulletinMax: bulletin?.max ?? null, conditions, signals, loaded, slabSource, closedOn, snow3 };
-}
-
-const STATUS_LABEL = {
-  aperta: 'Nessun pericolo, meteo buono',
-  avvisi: 'Attenzione',
-  chiusa: 'Pericolo',
-  meteo: 'Nessun pericolo, meteo non buono',
-  nd: 'n.d.',
-};
-
-/** Etichetta parlante di una finestra: tiene conto del meteo e del bollettino mancante. */
-function statusLabel(w) {
-  if (!w) return STATUS_LABEL.nd;
-  if (w.status === 'aperta' && w.noBulletin) return 'Nessun pericolo da meteo e neve, senza bollettino';
-  return STATUS_LABEL[w.status];
-}
-
-/** Pericoli dei prossimi 3 giorni di un riassunto { past, days }: per gli altri giorni null. */
-function evaluateWindows(summary, elev, { aspects = [], bulletinFor = () => null } = {}) {
-  const all = [...(summary.past || []), ...summary.days];
-  const offset = (summary.past || []).length;
-  return summary.days.map((d, i) => (i < RULES.days ? evaluateDay(all, offset + i, elev, { aspects, bulletin: bulletinFor(d.date) }) : null));
-}
-
-Object.assign(P, { RULES, SECTORS, leeSectors, meanDirection, problemAtElevation, agreed, evaluateDay, STATUS_LABEL, statusLabel, evaluateWindows });
-})();
 // ----- js/powder.js -----
 (() => {
 // Qualità della polvere: stima per giorno, dai dati di ogni modello (poi mediana).
@@ -2765,16 +2020,16 @@ Object.assign(P, { REGION_OPTIONS, regionName, regionFromGeocoding, regionFromNo
 })();
 // Widget iPhone (app Scriptable). Due widget in uno script, scelti dal campo "Parameter":
 //   casa               meteo di casa (Legnano), senza neve né valanghe
-//   classifica [km]    posti vicini, come la scheda Dove (km in linea d'aria, di base 130)
+//   classifica [km]    posti vicini per neve dei prossimi 3 giorni (km in linea d'aria, di base 130)
 const APP_URL = 'https://vizz00.github.io/polvere/';
 const HOME = { id: 'casa', name: 'Legnano', lat: 45.597, lon: 8.917, elevations: { valle: 199 }, single: true };
 const RADIUS_KM = 130;
 
 const C = {
   bg: new Color('#0a1530'), bg2: new Color('#13214a'), text: new Color('#f2f7ff'), muted: new Color('#93a6cf'),
-  ice: new Color('#8fe3ff'), ok: new Color('#3ecf8e'), warn: new Color('#ffb35c'),
+  ice: new Color('#8fe3ff'), warn: new Color('#ffb35c'),
 };
-const { loadForecast, loadAdviceForecast, loadAvalanche, evaluateWindows, buildAdvice, advicePlaces, stationBase, withinRadius, loadStations, PRESETS, LEGNANO, slug } = P;
+const { loadForecast, loadAdviceForecast, advicePlaces, withinRadius, roundCm, PRESETS, LEGNANO, slug } = P;
 
 const WD = ['dom', 'lun', 'mar', 'mer', 'gio', 'ven', 'sab'];
 const weekday = (iso) => WD[new Date(`${iso}T12:00:00Z`).getUTCDay()];
@@ -2822,14 +2077,10 @@ function baseWidget(url, title) {
   w.url = url;
   w.setPadding(14, 14, 14, 14);
   const h = row(w);
-  const logo = h.addImage(Image.fromData(Data.fromBase64String(ICON_PNG)));
-  logo.imageSize = new Size(18, 18);
-  logo.cornerRadius = 4;
-  h.addSpacer(5);
-  text(h, 'p', 14, C.text, 'bold');
-  text(h, '.', 14, C.ice, 'bold');
+  text(h, title, 14, C.text, 'bold');
   h.addSpacer();
-  if (title) text(h, title, 14, C.text, 'bold');
+  text(h, 'p', 15, C.text, 'bold');
+  text(h, '.', 15, C.ice, 'bold');
   w.addSpacer(8);
   return w;
 }
@@ -2848,19 +2099,17 @@ async function homeData() {
   return data.byPlace[HOME.id].valle;
 }
 
-/** I prossimi 3 giorni in colonne: giorno, cielo, massima e minima. */
+/** I prossimi 3 giorni in colonne: giorno, cielo e sotto massima/minima su una riga. */
 function nextDays(parent, days, small) {
   days.slice(1, 4).forEach((d, i) => {
-    if (i) { if (small) parent.addSpacer(); else parent.addSpacer(14); }
+    if (i) { if (small) parent.addSpacer(); else parent.addSpacer(12); }
     const c = column(parent);
-    text(c, weekday(d.date), small ? 10 : 11, C.muted);
+    text(c, weekday(d.date), 9, C.muted);
     c.addSpacer(3);
     const [ic, col] = sky(d.rain, d.cloud, d.tMax);
-    symbol(c, ic, small ? 16 : 20, col);
+    symbol(c, ic, small ? 13 : 15, col);
     c.addSpacer(3);
-    text(c, deg(d.tMax), small ? 13 : 14, C.text, 'bold');
-    text(c, deg(d.tMin), small ? 11 : 12, C.muted);
-    if (!small) text(c, (d.rain ?? 0) >= 0.5 ? `${Math.round(d.rain) || 1} mm` : ' ', 10, C.ice);
+    text(c, `${deg(d.tMax)}/${deg(d.tMin)}`, small ? 10 : 11, C.text);
   });
 }
 
@@ -2901,44 +2150,21 @@ function homeWidget(s, family) {
   return w;
 }
 
-// ---------- classifica ----------
+// ---------- classifica: solo la neve dei prossimi 3 giorni (oggi, domani, dopodomani) ----------
 async function rankData(radius) {
   const home = { name: HOME.name, ...LEGNANO };
   const places = withinRadius(advicePlaces([], PRESETS, slug), home, radius);
   if (!places.length) return { empty: true, radius };
-  const [data, aval, st] = await Promise.all([
-    loadAdviceForecast(places),
-    loadAvalanche(places, { store: 'mm.avalanche-advice.v1' }).catch(() => null),
-    loadStations().catch(() => null),
-  ]);
-  const entries = places
+  const data = await loadAdviceForecast(places);
+  const list = places
     .map((p) => {
-      const band = p.single ? 'valle' : 'meta';
-      const summary = data.byPlace[p.id];
-      if (!summary) return null;
-      const e = aval?.byPlace?.[p.id];
-      const bulletinFor = (date) => (!e ? null : date === aval.today ? e.today : date === aval.tomorrow ? e.tomorrow : null);
-      return { id: p.id, name: p.name, lat: p.lat, lon: p.lon, elev: p.elevations[band], top: p.elevations.cima ?? p.elevations[band], summary, stationBase: stationBase(p, st?.stations, p.elevations[band]), windows: evaluateWindows(summary, p.elevations[band], { bulletinFor }) };
+      const days = data.byPlace[p.id]?.days?.slice(0, 3);
+      if (!days?.length) return null;
+      return { name: p.name, cm: roundCm(days.reduce((t, d) => t + (d.snow?.median ?? 0), 0)) };
     })
-    .filter(Boolean);
-  const advice = buildAdvice(entries, home);
-  if (!advice?.days.length) return { empty: true, radius };
-  // Fino a mezzogiorno interessa oggi, poi domani.
-  const hour = Number(new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Rome', hour: '2-digit', hour12: false }).format(new Date()));
-  const i = hour < 12 || advice.days.length < 2 ? 0 : 1;
-  return { day: advice.days[i], label: i === 0 ? 'oggi' : 'domani', radius };
-}
-
-// Grado valanghe nei colori della scala europea.
-const GRADE = { 1: '#ccff66', 2: '#ffff00', 3: '#ff9900', 4: '#ff0000', 5: '#a50000' };
-function gradeBadge(parent, grade, small) {
-  const b = row(parent);
-  b.size = new Size(small ? 13 : 17, small ? 14 : 17);
-  b.cornerRadius = 4;
-  if (GRADE[grade]) b.backgroundColor = new Color(GRADE[grade]);
-  b.addSpacer();
-  text(b, grade ?? '–', small ? 10 : 12, GRADE[grade] ? (grade >= 4 ? C.text : C.bg) : C.muted, 'bold');
-  b.addSpacer();
+    .filter((x) => x && x.cm >= 1)
+    .sort((a, b) => b.cm - a.cm);
+  return { list, radius };
 }
 
 // Nomi lunghi accorciati perché stiano su una riga.
@@ -2948,39 +2174,19 @@ function shortName(name, family) {
 }
 
 function rankWidget(r, family) {
-  const url = `${APP_URL}#/consiglio`;
-  if (r.empty) {
-    const w = baseWidget(url, 'Dove');
-    text(w, `Nessun posto entro ${r.radius} km`, 13, C.muted);
+  const w = baseWidget(APP_URL, 'Neve 3 giorni');
+  if (r.empty || !r.list.length) {
+    text(w, r.empty ? `Nessun posto entro ${r.radius} km` : 'Niente neve in arrivo', 13, C.muted);
     w.addSpacer();
     return w;
   }
-  const w = baseWidget(url, `Dove ${r.label}`);
-  const max = family === 'small' ? 4 : family === 'large' ? 10 : 4;
-  const list = [...r.day.vai.map((x) => [x, 'circle.fill', C.ok]), ...r.day.cautela.map((x) => [x, 'triangle.fill', C.warn])].slice(0, max);
-  if (!list.length) {
-    text(w, 'Meglio di no ovunque', 14, C.text, 'bold');
-    text(w, 'Apri Dove per i motivi', 11, C.muted);
-  }
-  list.forEach(([x, shape, color], i) => {
+  r.list.slice(0, family === 'large' ? 11 : 4).forEach((x, i) => {
     if (i) w.addSpacer(family === 'large' ? 11 : 7);
     const line = row(w);
-    symbol(line, shape, 9, color);
-    line.addSpacer(7);
     text(line, shortName(x.name, family), family === 'small' ? 12 : 14, C.text, 'bold');
     line.addSpacer();
-    if (family !== 'small') {
-      symbol(line, 'snowflake', 10, C.ice);
-      line.addSpacer(3);
-    }
-    text(line, family === 'small' ? Math.round(x.summary.snow3) : `${Math.round(x.summary.snow3)} cm`, family === 'small' ? 11 : 12, C.ice, 'bold');
-    line.addSpacer(family === 'small' ? 5 : 10);
-    gradeBadge(line, x.bulletinMax, family === 'small');
+    text(line, `${x.cm} cm`, family === 'small' ? 11 : 13, C.ice, 'bold');
   });
-  if (family === 'large' && list.length) {
-    w.addSpacer(12);
-    text(w, `Neve: 2 giorni prima + ${r.label}`, 10, C.muted);
-  }
   w.addSpacer();
   w.refreshAfterDate = new Date(Date.now() + 3 * 60 * 60000);
   return w;
@@ -2994,7 +2200,7 @@ async function build(mode, family) {
     return isRank ? rankWidget(await rankData(Number(km) || RADIUS_KM), family) : homeWidget(await homeData(), family);
   } catch (err) {
     console.error(String(err?.stack || err));
-    return failWidget(isRank ? `${APP_URL}#/consiglio` : APP_URL, isRank ? 'Dove' : HOME.name);
+    return failWidget(APP_URL, isRank ? 'Neve 3 giorni' : HOME.name);
   }
 }
 
