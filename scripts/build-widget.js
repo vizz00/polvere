@@ -25,6 +25,8 @@ ENTRIES.forEach(add);
 
 const out = [
   '// Polvere: widget per Scriptable. File creato da scripts/build-widget.js, non modificarlo a mano.',
+  // Ora italiana di costruzione: si legge nell'anteprima per capire quale versione c'è sul telefono.
+  `const VERSION = '${new Intl.DateTimeFormat('it-IT', { timeZone: 'Europe/Rome', day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit' }).format(new Date())}';`,
   read('widget/shim.js'),
   'const P = {};',
   ...chunks,

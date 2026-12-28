@@ -1,4 +1,5 @@
 // Polvere: widget per Scriptable. File creato da scripts/build-widget.js, non modificarlo a mano.
+const VERSION = '28/12, 12:00';
 // Quello che il browser ha e Scriptable no, quanto basta ai calcoli dell'app.
 const fm = FileManager.local();
 const dir = fm.joinPath(fm.documentsDirectory(), 'polvere-widget');
@@ -2255,6 +2256,23 @@ function rankWidget(r, family) {
   return w;
 }
 
+// ---------- aggiornamento ----------
+const SOURCE = 'https://raw.githubusercontent.com/vizz00/polvere/claude/project-thread-oyy6bc/widget/polvere-widget.js';
+
+/** Scarica l'ultima versione e riscrive questo script: vale dal prossimo avvio. */
+async function selfUpdate() {
+  try {
+    const code = await new Request(`${SOURCE}?t=${Date.now()}`).loadString();
+    if (!code.startsWith('// Polvere')) return 'Controllo aggiornamenti non riuscito.';
+    const local = FileManager.local();
+    if (local.readString(module.filename) === code) return 'È l’ultima.';
+    local.writeString(module.filename, code);
+    return 'Scaricata quella nuova: chiudi e ripremi ▶.';
+  } catch {
+    return 'Controllo aggiornamenti non riuscito.';
+  }
+}
+
 // ---------- avvio ----------
 async function build(mode, family) {
   const [kind, km] = mode.trim().toLowerCase().split(/\s+/);
@@ -2270,9 +2288,11 @@ async function build(mode, family) {
 if (config.runsInWidget) {
   Script.setWidget(await build(args.widgetParameter || 'casa', config.widgetFamily || 'medium'));
 } else {
+  // Dall'app: prima si controlla se c'è una versione nuova di questo script.
+  const update = await selfUpdate();
   const a = new Alert();
   a.title = 'polvere.';
-  a.message = 'Quale anteprima?';
+  a.message = `Versione ${VERSION}. ${update}\nQuale anteprima?`;
   a.addAction('Casa');
   a.addAction('Classifica');
   a.addCancelAction('Chiudi');
