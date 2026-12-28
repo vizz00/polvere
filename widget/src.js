@@ -100,9 +100,9 @@ function homeWidget(s, family) {
   const [icon, color] = sky((now.precip ?? 0) > 0.1 ? 9 : 0, now.cloud, now.temp);
   if (family === 'small') {
     const top = row(w);
-    text(top, deg(now.temp ?? today.tMax), 28, C.text, 'bold');
-    top.addSpacer(5);
-    symbol(top, icon, 20, color);
+    text(top, deg(now.temp ?? today.tMax), 40, C.text, 'bold');
+    top.addSpacer(6);
+    symbol(top, icon, 30, color);
     top.addSpacer();
     const mm = column(top);
     text(mm, `max ${deg(today.tMax)}`, 11, C.muted);
