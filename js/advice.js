@@ -206,7 +206,7 @@ export function judgeDay(entry, i, home = null) {
   const snowTier = (snow3 >= 15 ? 0 : snow3 >= 5 ? 1 : 2) + (wind != null && wind >= ADVICE.windStrong ? 1 : 0) + (wind != null && wind >= 50 ? 1 : 0);
   const band = drive == null || drive <= 120 ? 0 : drive <= 150 ? 1 : drive <= 180 ? 2 : 3;
   const score = (pw?.score ?? 0) + Math.min(oldBase ?? 0, ADVICE.baseCap) / ADVICE.baseStep - (thin ? ADVICE.thinMalus : 0) - (layered ? ADVICE.layerMalus : 0) + topAdj - (snowOnly ? ADVICE.snowMalus : 0) - (wind != null && wind >= ADVICE.windStrong ? 6 : 0) + homePts - (w.bulletinMax >= 3 ? ADVICE.gradeMalus : 0);
-  return { id: entry.id, name: entry.name, elev, verdict, score, near, band, snowTier, reasons: reasons.slice(0, 4), flags: flags.slice(0, 3), facts, summary: { snow3, windWord: windSum, windStrong: windTop >= ADVICE.windStrong, bulletin: bulSum }, bulletinMax: w.bulletinMax ?? null };
+  return { id: entry.id, name: entry.name, preset: !!entry.preset, elev, verdict, score, near, band, snowTier, reasons: reasons.slice(0, 4), flags: flags.slice(0, 3), facts, summary: { snow3, windWord: windSum, windStrong: windTop >= ADVICE.windStrong, bulletin: bulSum }, bulletinMax: w.bulletinMax ?? null };
 }
 
 /** La perturbazione in 2-4 frasi, dai posti dell'elenco (quota metà, mediana dei modelli). */

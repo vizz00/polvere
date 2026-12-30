@@ -22,6 +22,10 @@ test('pericolo: mai consigliato', () => {
   const j = judgeDay(entry('A', [30, 0, 0], [win('chiusa', { bulletinMax: 4 })]), 0);
   assert.equal(j.verdict, 'no');
 });
+test('pallino della mappa: resta riconoscibile, altrimenti "Apri il posto" va a vuoto', () => {
+  const j = judgeDay({ ...entry('pin-a', [20, 0, 0], [win('aperta')]), preset: true }, 0);
+  assert.equal(j.preset, true);
+});
 test('neve fresca senza pericoli: vai', () => {
   const j = judgeDay(entry('A', [20, 0, 0], [win('aperta')]), 0);
   assert.equal(j.verdict, 'vai');

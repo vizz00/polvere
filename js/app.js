@@ -1,5 +1,5 @@
 // Schermate, navigazione e tocchi. Lo stato è in state.js, i pezzi comuni in ui.js; ogni sezione grande ha il suo file.
-import { BANDS, REGIONS, webcamUrl, WEBCAM_ICON, externalLinks } from './places.js';
+import { BANDS, PLACES, REGIONS, webcamUrl, WEBCAM_ICON, externalLinks } from './places.js';
 import { totalRange, rangeText, roundCm, compass, MODELS } from './snow.js';
 import { cachedForecast, loadForecast, overviewBand } from './forecast.js';
 import { powderDays, POWDER } from './powder.js';
@@ -23,6 +23,7 @@ import { dayDate, ICON, longDay, snowColor, dayNum, windArrow, cmText, infoBtn, 
 import { stationName, ensureStations, last24Block, stationsBlock, ensureHistory } from './stations-view.js';
 import { windowSection, toggleAspect } from './window-view.js';
 import { renderAdvice, searchHome, setHome, setRadius, ensureAdvice } from './advice-view.js';
+import { km } from './advice.js';
 
 onRender(render);
 onPull(() => refresh(true));
@@ -614,14 +615,14 @@ function renderNotFound() {
 }
 
 // Posti aggiunti dall'utente (js/myplaces.js li inserisce in PLACES).
-function placeSaved(place, { fav = false } = {}) {
+function placeSaved(place, { fav = false, giorno } = {}) {
   state.prefs = {
     ...state.prefs,
     places: inList(place.id) ? state.prefs.places : [...state.prefs.places, place.id],
     favorites: fav && !isFav(place.id) ? [...state.prefs.favorites, place.id] : state.prefs.favorites,
   };
   savePrefs(state.prefs);
-  location.hash = `#/posto/${place.id}`;
+  location.hash = `#/posto/${place.id}${giorno ? `?giorno=${giorno}` : ''}`;
   refresh(false);
 }
 
@@ -834,8 +835,10 @@ app.addEventListener('click', (e) => {
     const p = state.advice?.places?.find((x) => x.id === pin.dataset.advicePin);
     if (!p) return;
     const el = p.elevations;
-    const place = savePlace({ name: p.name, lat: p.lat, lon: p.lon, region: p.region, elevations: { ...el }, single: el.cima - el.valle < 300, temp: true });
-    return placeSaved(place);
+    // L'elenco può essere di poco prima: se il pallino è già diventato un posto, si riapre quello.
+    // Il posto resta in Località, come quelli cercati.
+    const place = PLACES.find((q) => q.name === p.name && km(q, p) < 1.5) || savePlace({ name: p.name, lat: p.lat, lon: p.lon, region: p.region, elevations: { ...el }, single: el.cima - el.valle < 300 });
+    return placeSaved(place, { giorno: pin.dataset.giorno });
   }
   if (e.target.closest('[data-advice-retry]')) return ensureAdvice(true);
   if (e.target.closest('[data-retry]')) return refresh(true);
