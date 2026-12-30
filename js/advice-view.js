@@ -147,7 +147,7 @@ export function renderAdvice() {
         .join('');
       const flags = x.flags.length ? `<span class="adv-flags">${x.flags.map((f) => `<span class="adv-flag">${esc(f)}</span>`).join('')}</span>` : '';
       const open = x.preset
-        ? `<a class="adv-open" href="#/consiglio" data-advice-pin="${esc(x.id)}">Apri il posto ›</a>`
+        ? `<a class="adv-open" href="#/consiglio" data-advice-pin="${esc(x.id)}" data-giorno="${day.date}">Apri il posto ›</a>`
         : `<a class="adv-open" href="#/posto/${esc(x.id)}?giorno=${day.date}">Apri il posto ›</a>`;
       const k = `adv|item|${day.date}|${x.id}`;
       return `<li><details class="adv-item" data-open-key="${k}" ${openDays.has(k) ? 'open' : ''}>
